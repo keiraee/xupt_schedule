@@ -67,17 +67,17 @@ class TodayPage extends StatelessWidget {
                             },
                           ),
               ),
-              // 底部状态
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: error ? AppTheme.danger : AppTheme.faint,
+              if (error && statusText.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    statusText,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppTheme.danger,
+                    ),
                   ),
                 ),
-              ),
             ],
           );
         }),

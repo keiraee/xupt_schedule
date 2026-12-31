@@ -124,19 +124,6 @@ class ScheduleController extends GetxController {
     return '${formatShortDate(monday)} — ${formatShortDate(addDays(monday, visibleDayCount - 1))}';
   }
 
-  String get weekStatus {
-    final current = week;
-    final start = termStart;
-    if (current != null && current < 1 && start != null) {
-      return '学期尚未开始 · 预计 ${formatShortDate(start)} 进入第 1 周';
-    }
-    if (current != null && current > 20) return '本学期教学周已经结束';
-    if (current != null && start != null) {
-      return '教学第 $current 周 · 第 1 周 ${formatShortDate(start)}';
-    }
-    return '等待学期日期信息';
-  }
-
   void goPrevWeek() {
     final nextMonday = addDays(monday, -7);
     selectedMonday.value = nextMonday;

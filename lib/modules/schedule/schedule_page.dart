@@ -21,12 +21,11 @@ class SchedulePage extends StatelessWidget {
       body: SafeArea(
         child: Obx(() {
           final scheduleData = controller.data.value;
-          final statusText = controller.status.value;
           final error = controller.isError.value;
+          final statusText = controller.status.value;
           final week = controller.week;
           final weekHeading = controller.weekHeading;
           final weekRange = controller.weekRangeLabel;
-          final weekStatus = controller.weekStatus;
           final weekOptions = controller.weekOptions;
           final maxWeek = controller.maxWeek;
           final dayDates = controller.visibleDates;
@@ -65,27 +64,19 @@ class SchedulePage extends StatelessWidget {
                       onToday: controller.backToToday,
                       onRefresh: controller.refreshSchedule,
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            weekStatus,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppTheme.faint,
-                            ),
-                          ),
-                        ),
-                        Text(
+                    if (error && statusText.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
                           statusText,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
-                            color: error ? AppTheme.danger : AppTheme.muted,
+                            color: AppTheme.danger,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),
