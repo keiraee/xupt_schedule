@@ -16,10 +16,23 @@ void main() {
     expect(range.rowspan, 3);
   });
 
-  test('2026 fall term starts on the Monday of Sep 1 week', () {
+  test('2026 fall term starts on 2026-08-31', () {
     final start = defaultTermStart('2026-2027（一）');
     expect(start, isNotNull);
-    expect(start!.weekday, DateTime.monday);
+    expect(start!.year, 2026);
+    expect(start.month, 8);
+    expect(start.day, 31);
+    expect(start.weekday, DateTime.monday);
     expect(academicWeek(DateTime(2026, 9, 13, 12), start), 2);
+    expect(academicWeek(DateTime(2026, 12, 31, 12), start), 18);
+  });
+
+  test('periodRange handles non-hyphen separators', () {
+    for (final raw in ['3、4', '3,4', '3，4', '3–4', '3—4', '3~4']) {
+      final range = periodRange(raw);
+      expect(range.startKey, '3', reason: raw);
+      expect(range.endKey, '4', reason: raw);
+      expect(range.rowspan, 2, reason: raw);
+    }
   });
 }
