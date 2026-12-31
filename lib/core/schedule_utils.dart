@@ -85,7 +85,7 @@ String periodLabel(String key) {
 
 PeriodRange periodRange(String period) {
   final parts = period
-      .split('-')
+      .split(RegExp(r'[-–—~、,，]'))
       .map((part) => part.trim())
       .where((part) => part.isNotEmpty)
       .toList();
