@@ -31,6 +31,7 @@ class SchedulePage extends StatelessWidget {
           final dayDates = controller.visibleDates;
           final showWeekend = controller.showWeekend;
           final weekendEvents = controller.weekendEvents;
+          final weekendExams = controller.weekendExams;
           final weekExamCount = controller.weekExamCount;
           final loading = controller.loading.value;
           // 触发依赖
@@ -109,9 +110,14 @@ class SchedulePage extends StatelessWidget {
                                 examsForDate: controller.examsForDate,
                                 fitHeight: fitHeight,
                               ),
-                              if (!showWeekend && weekendEvents.isNotEmpty) ...[
+                              if (!showWeekend &&
+                                  (weekendEvents.isNotEmpty ||
+                                      weekendExams.isNotEmpty)) ...[
                                 const SizedBox(height: 12),
-                                WeekendList(events: weekendEvents),
+                                WeekendList(
+                                  events: weekendEvents,
+                                  exams: weekendExams,
+                                ),
                               ],
                               if (scheduleData.unscheduled.isNotEmpty) ...[
                                 const SizedBox(height: 12),

@@ -103,6 +103,14 @@ class ScheduleController extends GetxController {
     return items;
   }
 
+  List<ExamItem> get weekendExams {
+    final items = <ExamItem>[];
+    for (final date in dates.skip(AppConstants.weekdayCount)) {
+      items.addAll(examsForDate(date));
+    }
+    return items;
+  }
+
   String get termLabel => data.value?.selectedTermLabel ?? '';
 
   String get selectedTermCode {
