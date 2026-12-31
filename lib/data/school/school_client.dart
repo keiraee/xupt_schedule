@@ -175,6 +175,8 @@ class SchoolClient {
       'https://gmis.xupt.edu.cn/pyxx/grgl/xsinfoshow.aspx';
   static const schoolSchedule =
       'https://gmis.xupt.edu.cn/pyxx/pygl/kbcx_xs.aspx';
+  static const schoolExams =
+      'https://gmis.xupt.edu.cn/pyxx/grgl/xskskccx.aspx';
   static const schoolAppId = '2125472503248718134';
 
   static const authPolicy = '$authOrigin/esc-sso/api/v3/auth/policy';
@@ -953,6 +955,10 @@ class SchoolClient {
 
     final data = parseScheduleHtml(html);
     data.studentId = data.studentId.isEmpty ? studentId : data.studentId;
+    data.exams = await _fetchExamsSafe(
+      termCode: termCode.isNotEmpty ? termCode : data.selectedTermCode,
+      studentId: data.studentId,
+    );
     if (data.studentName.isEmpty && _knownStudentName.isNotEmpty) {
       data.studentName = _knownStudentName;
     }
@@ -996,5 +1002,56 @@ class SchoolClient {
           code: 'term_switch_failed');
     }
     return switched.body;
+  }
+
+  Future<List<ExamItem>> _fetchExamsSafe({
+    required String termCode,
+    required String studentId,
+  }) async {
+    try {
+      final examsUrl = '$schoolExams?xh=$studentId';
+      final response = await _request(
+        'GET',
+        Uri.parse(examsUrl),
+        headers: _gmisHeaders(schoolHome),
+      );
+      if (_isExpiredResponse(response)) return const [];
+      var html = response.body;
+      if (termCode.isNotEmpty &&
+          RegExp(r'^[A-Za-z0-9_-]{1,40}$').hasMatch(termCode)) {
+        final state = extractExamWebformsState(html);
+        final selected = state.selectedTerm;
+        if ((selected == null || selected.code != termCode) &&
+            state.terms.any((item) => item.code == termCode)) {
+          final selectName = state.termSelectName.isEmpty
+              ? 'ctl00\$MainWork\$drpXq'
+              : state.termSelectName;
+          final body = <String, String>{
+            ...state.hidden,
+            '__EVENTTARGET': '',
+            '__EVENTARGUMENT': '',
+            selectName: termCode,
+            'ctl00\$MainWork\$txtKcbh': '',
+            'ctl00\$MainWork\$cmdQuery.x': '10',
+            'ctl00\$MainWork\$cmdQuery.y': '10',
+          };
+          final queried = await _request(
+            'POST',
+            Uri.parse(examsUrl),
+            headers: {
+              ..._gmisHeaders(examsUrl),
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: body,
+          );
+          if (!_isExpiredResponse(queried) && queried.statusCode < 400) {
+            html = queried.body;
+          }
+        }
+      }
+      return parseExamsHtml(html);
+    } catch (_) {
+      return const [];
+    }
   }
 }

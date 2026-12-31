@@ -70,9 +70,15 @@ class ScheduleController extends GetxController {
   List<DateTime> get dates =>
       List.generate(7, (index) => addDays(monday, index));
 
-  bool get hasWeekendCourses =>
-      (data.value?.events ?? const <ScheduleEvent>[])
-          .any((e) => e.weekdayIndex >= 6);
+  bool get hasWeekendCourses {
+    final hasClass = (data.value?.events ?? const <ScheduleEvent>[])
+        .any((e) => e.weekdayIndex >= 6);
+    if (hasClass) return true;
+    return (data.value?.exams ?? const <ExamItem>[]).any((e) {
+      final dt = e.dateTime;
+      return dt != null && dt.weekday >= 6;
+    });
+  }
 
   bool get showWeekend => weekendPref.value ?? hasWeekendCourses;
 
@@ -163,6 +169,28 @@ class ScheduleController extends GetxController {
     return true;
   }
 
+  List<ExamItem> examsForDate(DateTime date) {
+    final items = data.value?.exams ?? const <ExamItem>[];
+    final list = items.where((exam) {
+      final dt = exam.dateTime;
+      return dt != null && sameDate(dt, date);
+    }).toList();
+    list.sort((a, b) => a.time.compareTo(b.time));
+    return list;
+  }
+
+  int examCountForDates(List<DateTime> targetDates) {
+    var count = 0;
+    for (final d in targetDates) {
+      count += examsForDate(d).length;
+    }
+    return count;
+  }
+
+  int get weekExamCount => examCountForDates(dates);
+
+  bool get weekHasExams => weekExamCount > 0;
+
   List<ScheduleEvent> eventsForDate(DateTime date) {
     final items = data.value?.events ?? const <ScheduleEvent>[];
     final list = items.where((event) => eventRunsOn(event, date)).toList();
@@ -237,10 +265,13 @@ class ScheduleController extends GetxController {
       final weekNumber = index + 1;
       final rangeStart = addDays(start, index * 7);
       final rangeEnd = addDays(rangeStart, 6);
+      final weekDates = List.generate(7, (i) => addDays(rangeStart, i));
+      final examCount = examCountForDates(weekDates);
+      final suffix = examCount > 0 ? ' · 考($examCount)' : '';
       return {
         'value': '$weekNumber',
         'label':
-            '第 $weekNumber 周 · ${formatter.format(rangeStart)}—${formatter.format(rangeEnd)}',
+            '第 $weekNumber 周 · ${formatter.format(rangeStart)}—${formatter.format(rangeEnd)}$suffix',
       };
     });
   }

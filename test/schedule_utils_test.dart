@@ -35,4 +35,16 @@ void main() {
       expect(range.rowspan, 2, reason: raw);
     }
   });
+
+  test('periodRangeForClockTime maps exam times accurately', () {
+    final morning = periodRangeForClockTime('10:30-12:30');
+    expect(morning.startKey, '3');
+    expect(morning.endKey, '中午1');
+    expect(morning.rowspan, 3);
+
+    final afternoon = periodRangeForClockTime('15:00-17:00');
+    expect(afternoon.startKey, '5');
+    expect(afternoon.endKey, '7');
+    expect(afternoon.rowspan, 3);
+  });
 }

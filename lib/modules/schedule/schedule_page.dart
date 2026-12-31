@@ -31,6 +31,7 @@ class SchedulePage extends StatelessWidget {
           final dayDates = controller.visibleDates;
           final showWeekend = controller.showWeekend;
           final weekendEvents = controller.weekendEvents;
+          final weekExamCount = controller.weekExamCount;
           final loading = controller.loading.value;
           // 触发依赖
           controller.selectedDate.value;
@@ -55,6 +56,7 @@ class SchedulePage extends StatelessWidget {
                       weekHeading: weekHeading,
                       weekRangeLabel: weekRange,
                       week: week,
+                      weekExamCount: weekExamCount,
                       weekOptions: weekOptions,
                       maxWeek: maxWeek,
                       loading: loading,
@@ -104,6 +106,7 @@ class SchedulePage extends StatelessWidget {
                               WeekTimetable(
                                 dates: dayDates,
                                 eventsForDate: controller.eventsForDate,
+                                examsForDate: controller.examsForDate,
                                 fitHeight: fitHeight,
                               ),
                               if (!showWeekend && weekendEvents.isNotEmpty) ...[
@@ -135,6 +138,7 @@ class _WeekNav extends StatelessWidget {
     required this.weekHeading,
     required this.weekRangeLabel,
     required this.week,
+    required this.weekExamCount,
     required this.weekOptions,
     required this.maxWeek,
     required this.loading,
@@ -148,6 +152,7 @@ class _WeekNav extends StatelessWidget {
   final String weekHeading;
   final String weekRangeLabel;
   final int? week;
+  final int weekExamCount;
   final List<Map<String, String>> weekOptions;
   final int maxWeek;
   final bool loading;
@@ -172,13 +177,40 @@ class _WeekNav extends StatelessWidget {
             Expanded(
               child: Column(
                 children: [
-                  Text(
-                    weekHeading,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        weekHeading,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      if (weekExamCount > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD92D20),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            weekExamCount > 1 ? '考 $weekExamCount' : '考',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 1),
                   Text(

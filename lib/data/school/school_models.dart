@@ -144,6 +144,49 @@ class UnscheduledItem {
       );
 }
 
+class ExamItem {
+  ExamItem({
+    required this.courseCode,
+    required this.course,
+    required this.date,
+    required this.time,
+    this.location = '',
+  });
+
+  final String courseCode;
+  final String course;
+  final String date;
+  final String time;
+  final String location;
+
+  DateTime? get dateTime {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(date.trim());
+    if (match == null) return null;
+    return DateTime(
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3)!),
+      12,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'course_code': courseCode,
+        'course': course,
+        'date': date,
+        'time': time,
+        'location': location,
+      };
+
+  factory ExamItem.fromJson(Map<String, dynamic> json) => ExamItem(
+        courseCode: json['course_code']?.toString() ?? '',
+        course: json['course']?.toString() ?? '',
+        date: json['date']?.toString() ?? '',
+        time: json['time']?.toString() ?? '',
+        location: json['location']?.toString() ?? '',
+      );
+}
+
 class ScheduleData {
   ScheduleData({
     this.studentId = '',
@@ -153,6 +196,7 @@ class ScheduleData {
     this.terms = const [],
     this.events = const [],
     this.unscheduled = const [],
+    this.exams = const [],
   });
 
   String studentId;
@@ -162,6 +206,7 @@ class ScheduleData {
   List<TermOption> terms;
   List<ScheduleEvent> events;
   List<UnscheduledItem> unscheduled;
+  List<ExamItem> exams;
 
   String get selectedTermCode {
     if (termCode.isNotEmpty) return termCode;
@@ -196,6 +241,7 @@ class ScheduleData {
         'terms': terms.map((t) => t.toJson()).toList(),
         'events': events.map((e) => e.toJson()).toList(),
         'unscheduled': unscheduled.map((u) => u.toJson()).toList(),
+        'exams': exams.map((e) => e.toJson()).toList(),
       };
 
   factory ScheduleData.fromJson(Map<String, dynamic> json) => ScheduleData(
@@ -214,6 +260,10 @@ class ScheduleData {
         unscheduled: ((json['unscheduled'] as List?) ?? const [])
             .whereType<Map>()
             .map((e) => UnscheduledItem.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+        exams: ((json['exams'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => ExamItem.fromJson(e.cast<String, dynamic>()))
             .toList(),
       );
 }

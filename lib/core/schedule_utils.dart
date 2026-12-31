@@ -129,3 +129,73 @@ String periodTimeRange({
       : '${periodLabel(range.startKey)}–${periodLabel(range.endKey)}';
   return '$label · $start–$end';
 }
+
+int? _parseMinutes(String hhmm) {
+  final match = RegExp(r'(\d{1,2})[:：](\d{2})').firstMatch(hhmm.trim());
+  if (match == null) return null;
+  return int.parse(match.group(1)!) * 60 + int.parse(match.group(2)!);
+}
+
+/// 将考试时间（如 "10:30-12:30"、"15:00-17:00"）映射到课表节次范围。
+PeriodRange periodRangeForClockTime(String time) {
+  final parts = time
+      .split(RegExp(r'[-–—~]'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+  final examStart = parts.isNotEmpty ? _parseMinutes(parts.first) : null;
+  final examEnd = parts.length > 1
+      ? _parseMinutes(parts.last)
+      : (examStart != null ? examStart + 120 : null);
+  if (examStart == null || examEnd == null || examEnd <= examStart) {
+    return PeriodRange(
+      start: 0,
+      end: 1,
+      rowspan: 2,
+      startKey: AppConstants.periods[0],
+      endKey: AppConstants.periods[1],
+    );
+  }
+
+  int? first;
+  int? last;
+  for (var i = 0; i < AppConstants.periods.length; i++) {
+    final key = AppConstants.periods[i];
+    final slot = AppConstants.defaultTimes[key] ?? '';
+    final slotParts = slot.split('-');
+    if (slotParts.length != 2) continue;
+    final slotStart = _parseMinutes(slotParts[0]);
+    final slotEnd = _parseMinutes(slotParts[1]);
+    if (slotStart == null || slotEnd == null) continue;
+    if (slotEnd > examStart && slotStart < examEnd) {
+      first ??= i;
+      last = i;
+    }
+  }
+
+  if (first == null || last == null) {
+    // 若落在两节间隙或表外，找最接近的节次
+    var closest = 0;
+    var bestDiff = 1 << 30;
+    for (var i = 0; i < AppConstants.periods.length; i++) {
+      final slot = AppConstants.defaultTimes[AppConstants.periods[i]] ?? '';
+      final slotStart = _parseMinutes(slot.split('-').first);
+      if (slotStart == null) continue;
+      final diff = (slotStart - examStart).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        closest = i;
+      }
+    }
+    first = closest;
+    last = (closest + 1).clamp(0, AppConstants.periods.length - 1);
+  }
+
+  return PeriodRange(
+    start: first,
+    end: last,
+    rowspan: last - first + 1,
+    startKey: AppConstants.periods[first],
+    endKey: AppConstants.periods[last],
+  );
+}

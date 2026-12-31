@@ -272,3 +272,69 @@ WebformsState extractWebformsState(String html) {
     termSelectName: page.termSelectName,
   );
 }
+
+WebformsState extractExamWebformsState(String html) {
+  final doc = html_parser.parse(html);
+  final hidden = <String, String>{};
+  for (final input in doc.querySelectorAll('input[type=hidden]')) {
+    final name = input.attributes['name'];
+    if (name != null && name.isNotEmpty) {
+      hidden[name] = input.attributes['value'] ?? '';
+    }
+  }
+  final terms = <TermOption>[];
+  var selectName = '';
+  final select = doc.querySelector('#MainWork_drpXq');
+  if (select != null) {
+    selectName = select.attributes['name'] ?? '';
+    for (final option in select.querySelectorAll('option')) {
+      final code = option.attributes['value'] ?? '';
+      if (code.isEmpty) continue;
+      terms.add(TermOption(
+        code: code,
+        label: option.text.replaceAll(RegExp(r'\s+'), ' ').trim(),
+        selected: option.attributes.containsKey('selected'),
+      ));
+    }
+  }
+  return WebformsState(
+    hidden: hidden,
+    terms: terms,
+    termSelectName: selectName,
+  );
+}
+
+List<ExamItem> parseExamsHtml(String html) {
+  final doc = html_parser.parse(html);
+  final rows = _readTable(doc.getElementById('MainWork_dgData'));
+  if (rows.length <= 1) return const [];
+
+  final dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  final exams = <ExamItem>[];
+  for (var i = 1; i < rows.length; i++) {
+    final values = rows[i]
+        .map((c) => c.text.replaceAll(RegExp(r'\s+'), ' ').trim())
+        .toList();
+    if (values.length < 6) continue;
+    final courseCode = values[1];
+    final course = values[2];
+    final date = values[3];
+    final time = values[4];
+    final location = values[5];
+    if (course.isEmpty || !dateRe.hasMatch(date)) continue;
+    exams.add(ExamItem(
+      courseCode: courseCode,
+      course: course,
+      date: date,
+      time: time,
+      location: location,
+    ));
+  }
+
+  exams.sort((a, b) {
+    final d = a.date.compareTo(b.date);
+    if (d != 0) return d;
+    return a.time.compareTo(b.time);
+  });
+  return exams;
+}

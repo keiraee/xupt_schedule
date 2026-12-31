@@ -127,4 +127,39 @@ void main() {
     expect(sun.weekPattern, '连续周');
     expect(sun.location, '雁塔A101');
   });
+
+  test('parses real 5-item exam table from xskskccx.aspx', () {
+    const examHtml = '''
+<form action="./xskskccx.aspx?xh=2610321101">
+  <select name="ctl00\$MainWork\$drpXq" id="MainWork_drpXq">
+    <option value="">--请选择--</option>
+    <option value="55" selected="selected">2026-2027（一）</option>
+    <option value="54">2025-2026（二）</option>
+  </select>
+  <table id="MainWork_dgData">
+    <tbody>
+      <tr><td>学号</td><td>课程编号</td><td>课程名称</td><td>考试日期</td><td>考试时间</td><td>考试地点</td></tr>
+      <tr><td>2610321101</td><td>S25990016</td><td>工程优化方法及应用（工程）</td><td>2027-01-05</td><td>15:00-17:00</td><td>雁塔B301</td></tr>
+      <tr><td>2610321101</td><td>S22030009</td><td>人工智能</td><td>2027-01-05</td><td>10:30-12:30</td><td>雁塔A602</td></tr>
+      <tr><td>2610321101</td><td>S22030001</td><td>计算机科学中的数理逻辑</td><td>2027-01-06</td><td>10:30-12:30</td><td>雁塔B501</td></tr>
+      <tr><td>2610321101</td><td>S22990058</td><td>新时代中国特色社会主义理论与实践研究</td><td>2027-01-06</td><td>15:00-17:00</td><td>雁塔B502</td></tr>
+      <tr><td>2610321101</td><td>S22030003</td><td>高级计算机系统结构</td><td>2027-01-08</td><td>15:00-17:00</td><td>雁塔B401</td></tr>
+    </tbody>
+  </table>
+</form>
+''';
+    final exams = parseExamsHtml(examHtml);
+    expect(exams, hasLength(5));
+    expect(exams.first.course, '人工智能');
+    expect(exams.first.date, '2027-01-05');
+    expect(exams.first.time, '10:30-12:30');
+    expect(exams.first.location, '雁塔A602');
+    expect(exams.last.course, '高级计算机系统结构');
+    expect(exams.last.date, '2027-01-08');
+    expect(exams.last.courseCode, 'S22030003');
+
+    final state = extractExamWebformsState(examHtml);
+    expect(state.selectedTerm?.code, '55');
+    expect(state.terms, hasLength(2));
+  });
 }

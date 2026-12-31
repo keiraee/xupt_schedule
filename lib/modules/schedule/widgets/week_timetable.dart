@@ -11,11 +11,13 @@ class WeekTimetable extends StatelessWidget {
     super.key,
     required this.dates,
     required this.eventsForDate,
+    this.examsForDate,
     this.fitHeight,
   });
 
   final List<DateTime> dates;
   final List<ScheduleEvent> Function(DateTime date) eventsForDate;
+  final List<ExamItem> Function(DateTime date)? examsForDate;
   /// 可用显示高度（传值后按 13 节课等比例压缩/拉伸，尽量一屏完整显示无需上下滑动）。
   final double? fitHeight;
 
@@ -33,6 +35,7 @@ class WeekTimetable extends StatelessWidget {
       child: _Grid(
         dates: dates,
         eventsForDate: eventsForDate,
+        examsForDate: examsForDate,
         compact: compact,
         fitHeight: fitHeight,
       ),
@@ -44,12 +47,14 @@ class _Grid extends StatelessWidget {
   const _Grid({
     required this.dates,
     required this.eventsForDate,
+    this.examsForDate,
     required this.compact,
     this.fitHeight,
   });
 
   final List<DateTime> dates;
   final List<ScheduleEvent> Function(DateTime date) eventsForDate;
+  final List<ExamItem> Function(DateTime date)? examsForDate;
   final bool compact;
   final double? fitHeight;
 
@@ -106,6 +111,7 @@ class _Grid extends StatelessWidget {
                   date: dates[i],
                   label: '周${AppConstants.weekdays[dates[i].weekday - 1]}',
                   isToday: sameDate(dates[i], today),
+                  hasExam: (examsForDate?.call(dates[i]) ?? const []).isNotEmpty,
                   scale: s,
                 ),
               ),
@@ -153,6 +159,7 @@ class _Grid extends StatelessWidget {
         final dayW = (constraints.maxWidth - periodW) / dayCount;
         final inset = compact ? 1.5 : 2.0;
         final cards = <Widget>[];
+        final examCards = <Widget>[];
         for (var d = 0; d < dayCount; d++) {
           final events = eventsForDate(dates[d]);
           final groups = <int, List<ScheduleEvent>>{};
@@ -183,12 +190,42 @@ class _Grid extends StatelessWidget {
               );
             }
           }
+
+          final exams = examsForDate?.call(dates[d]) ?? const <ExamItem>[];
+          final examGroups = <int, List<ExamItem>>{};
+          for (final exam in exams) {
+            final start = periodRangeForClockTime(exam.time).start;
+            examGroups.putIfAbsent(start, () => []).add(exam);
+          }
+          for (final started in examGroups.values) {
+            for (var i = 0; i < started.length; i++) {
+              final exam = started[i];
+              final range = periodRangeForClockTime(exam.time);
+              final splitW = dayW / started.length;
+              final top = _periodTop(range.start, rH);
+              final height = _periodTop(range.end, rH) + rH - top;
+              examCards.add(
+                Positioned(
+                  left: periodW + d * dayW + i * splitW + inset,
+                  top: top + inset,
+                  width: splitW - inset * 2,
+                  height: height - inset * 2,
+                  child: _ExamCard(
+                    exam: exam,
+                    scale: s,
+                    cardHeight: height - inset * 2,
+                  ),
+                ),
+              );
+            }
+          }
         }
 
         return Stack(
           children: [
             Column(mainAxisSize: MainAxisSize.min, children: rows),
             ...cards,
+            ...examCards,
           ],
         );
       },
@@ -226,12 +263,14 @@ class _DayHead extends StatelessWidget {
     required this.date,
     required this.label,
     required this.isToday,
+    required this.hasExam,
     required this.scale,
   });
 
   final DateTime date;
   final String label;
   final bool isToday;
+  final bool hasExam;
   final double scale;
 
   @override
@@ -248,14 +287,30 @@ class _DayHead extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12 * scale,
-              fontWeight: FontWeight.w700,
-              color: isToday ? Colors.white : AppTheme.ink,
-              height: 1.1,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12 * scale,
+                  fontWeight: FontWeight.w700,
+                  color: isToday ? Colors.white : AppTheme.ink,
+                  height: 1.1,
+                ),
+              ),
+              if (hasExam) ...[
+                const SizedBox(width: 2),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFD92D20),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
+            ],
           ),
           Text(
             '${date.month}/${date.day}',
@@ -497,6 +552,169 @@ class _CourseCard extends StatelessWidget {
                 _DetailLine(label: '教师', value: event.teacher),
               if (event.className.isNotEmpty)
                 _DetailLine(label: '班级', value: event.className),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ExamCard extends StatelessWidget {
+  const _ExamCard({
+    required this.exam,
+    required this.scale,
+    required this.cardHeight,
+  });
+
+  final ExamItem exam;
+  final double scale;
+  final double cardHeight;
+
+  static const _accent = Color(0xFFD92D20);
+  static const _bg = Color(0xFFFFEAEA);
+
+  @override
+  Widget build(BuildContext context) {
+    final tight = cardHeight < 64;
+    return Material(
+      color: _bg,
+      borderRadius: BorderRadius.circular(6),
+      clipBehavior: Clip.hardEdge,
+      child: InkWell(
+        onTap: () => _showDetail(context),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _accent, width: 1.0),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: 4 * scale,
+            vertical: (tight ? 2 : 3.5) * scale,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 3.5 * scale,
+                  vertical: 1,
+                ),
+                decoration: BoxDecoration(
+                  color: _accent,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(
+                  '考',
+                  style: TextStyle(
+                    fontSize: 8.5 * scale,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    height: 1.15,
+                  ),
+                ),
+              ),
+              SizedBox(height: 2 * scale),
+              Text(
+                exam.course,
+                maxLines: tight ? 2 : 4,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.6 * scale,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF7A271A),
+                  height: 1.16,
+                ),
+              ),
+              if (exam.time.isNotEmpty) ...[
+                SizedBox(height: 1.5 * scale),
+                Text(
+                  exam.time,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.2 * scale,
+                    fontWeight: FontWeight.w700,
+                    color: _accent,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+              if (exam.location.isNotEmpty && !tight) ...[
+                SizedBox(height: 1.5 * scale),
+                Text(
+                  exam.location,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5 * scale,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF7A271A),
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDetail(BuildContext context) {
+    final dt = exam.dateTime;
+    final weekdayStr =
+        dt != null ? ' · 周${AppConstants.weekdays[dt.weekday - 1]}' : '';
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: _accent,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text(
+                      '考试',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      exam.course,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _DetailLine(label: '日期', value: '${exam.date}$weekdayStr'),
+              if (exam.time.isNotEmpty)
+                _DetailLine(label: '时间', value: exam.time),
+              if (exam.location.isNotEmpty)
+                _DetailLine(label: '地点', value: exam.location),
+              if (exam.courseCode.isNotEmpty)
+                _DetailLine(label: '编号', value: exam.courseCode),
             ],
           ),
         );

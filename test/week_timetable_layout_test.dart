@@ -98,4 +98,52 @@ void main() {
       }
     });
   }
+
+  testWidgets('renders exam cards and day dots cleanly on exam week',
+      (tester) async {
+    const size = Size(390, 844);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final w19Monday = DateTime(2027, 1, 4, 12);
+    final w19Dates = List.generate(7, (i) => addDays(w19Monday, i));
+    final exams = [
+      ExamItem(
+        courseCode: 'S22030009',
+        course: '人工智能',
+        date: '2027-01-05',
+        time: '10:30-12:30',
+        location: '雁塔A602',
+      ),
+      ExamItem(
+        courseCode: 'S25990016',
+        course: '工程优化方法及应用（工程）',
+        date: '2027-01-05',
+        time: '15:00-17:00',
+        location: '雁塔B301',
+      ),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WeekTimetable(
+            dates: w19Dates,
+            fitHeight: size.height - 215.0,
+            eventsForDate: (_) => const [],
+            examsForDate: (d) =>
+                exams.where((e) => e.dateTime != null && sameDate(e.dateTime!, d)).toList(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('考'), findsNWidgets(2));
+    expect(find.text('10:30-12:30'), findsOneWidget);
+    expect(find.text('15:00-17:00'), findsOneWidget);
+    expect(find.text('雁塔A602'), findsOneWidget);
+    expect(find.text('雁塔B301'), findsOneWidget);
+  });
 }
