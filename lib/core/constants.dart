@@ -18,6 +18,7 @@ class AppConstants {
 
   static const knownTermStarts = <String, String>{
     '2025-2026（二）': '2026-03-02',
+    '2026-2027（一）': '2026-08-31',
   };
 
   static const weekdays = <String>['一', '二', '三', '四', '五', '六', '日'];
