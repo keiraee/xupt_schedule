@@ -6,6 +6,7 @@ import '../../app/widgets.dart';
 import 'schedule_controller.dart';
 import 'widgets/unscheduled_list.dart';
 import 'widgets/week_timetable.dart';
+import 'widgets/weekend_list.dart';
 
 class SchedulePage extends StatelessWidget {
   const SchedulePage({super.key});
@@ -98,14 +99,8 @@ class SchedulePage extends StatelessWidget {
                             eventsForDate: controller.eventsForDate,
                           ),
                           if (weekendEvents.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              '周末还有 ${weekendEvents.length} 门课',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppTheme.faint,
-                              ),
-                            ),
+                            const SizedBox(height: 12),
+                            WeekendList(events: weekendEvents),
                           ],
                           if (scheduleData.unscheduled.isNotEmpty) ...[
                             const SizedBox(height: 12),
