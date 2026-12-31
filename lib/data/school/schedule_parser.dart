@@ -4,7 +4,7 @@ import 'package:html/dom.dart' as dom;
 import 'school_models.dart';
 
 final _scheduleRe = RegExp(
-  r'(\d+)-(\d+)周\s*:\s*(连续周|单周|双周)\s+星期([一二三四五六日])\s+(.+?)节',
+  r'第?(\d+)(?:-(\d+))?周\s*[:：]\s*(连续周|单周|双周)(?:重复)?\s+星期([一二三四五六日天])\s+(.+?)节',
 );
 
 const _weekdays = {'一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7};
@@ -158,30 +158,41 @@ List<ScheduleEvent> _courseEvents(String text, int column) {
     final start = starts[i];
     final end = i + 1 < starts.length ? starts[i + 1] : lines.length;
     final block = lines.sublist(start, end);
-    final scheduleLine =
-        block.cast<String?>().firstWhere((line) => _scheduleRe.hasMatch(line ?? ''), orElse: () => null);
-    if (scheduleLine == null) continue;
-    final match = _scheduleRe.firstMatch(scheduleLine)!;
+    final scheduleMatches = block
+        .map((line) => _scheduleRe.firstMatch(line))
+        .whereType<RegExpMatch>()
+        .toList();
+    if (scheduleMatches.isEmpty) continue;
     var location = '';
     for (final line in block) {
-      if (line.startsWith('(') && line.endsWith(')') && line.length > 2) {
+      final isHalf = line.startsWith('(') && line.endsWith(')');
+      final isFull = line.startsWith('（') && line.endsWith('）');
+      if ((isHalf || isFull) && line.length > 2) {
         location = line.substring(1, line.length - 1).trim();
         break;
       }
     }
-    final weekday = match.group(4)!;
-    events.add(ScheduleEvent(
-      course: _lookup(block, '课程:'),
-      className: _lookup(block, '班级:'),
-      location: location,
-      teacher: _lookup(block, '主讲教师:'),
-      weekday: weekday,
-      weekdayIndex: _weekdays[weekday] ?? 0,
-      period: (match.group(5) ?? '').trim(),
-      weekStart: int.parse(match.group(1)!),
-      weekEnd: int.parse(match.group(2)!),
-      weekPattern: match.group(3)!,
-    ));
+    final course = _lookup(block, '课程:');
+    final className = _lookup(block, '班级:');
+    final teacher = _lookup(block, '主讲教师:');
+    for (final match in scheduleMatches) {
+      final rawWeekday = match.group(4)!;
+      final weekday = rawWeekday == '天' ? '日' : rawWeekday;
+      final weekStart = int.parse(match.group(1)!);
+      final weekEnd = int.parse(match.group(2) ?? match.group(1)!);
+      events.add(ScheduleEvent(
+        course: course,
+        className: className,
+        location: location,
+        teacher: teacher,
+        weekday: weekday,
+        weekdayIndex: _weekdays[weekday] ?? 0,
+        period: (match.group(5) ?? '').trim(),
+        weekStart: weekStart,
+        weekEnd: weekEnd,
+        weekPattern: match.group(3)!,
+      ));
+    }
   }
   return events;
 }
