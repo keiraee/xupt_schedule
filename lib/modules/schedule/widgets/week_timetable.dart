@@ -453,6 +453,7 @@ class _CourseCard extends StatelessWidget {
         onTap: () => _showDetail(context),
         child: DecoratedBox(
           decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
             border: isToday
                 ? const Border.fromBorderSide(
                     BorderSide(color: AppTheme.ink, width: 0.8),
