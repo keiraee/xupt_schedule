@@ -56,6 +56,8 @@ class _AboutPageState extends State<AboutPage> {
             const SizedBox(height: 28),
             _buildTermCard(),
             const SizedBox(height: 12),
+            _buildWeekendCard(),
+            const SizedBox(height: 12),
             _buildUpdateCard(),
             const SizedBox(height: 12),
             _buildLinkCard(),
@@ -157,6 +159,49 @@ class _AboutPageState extends State<AboutPage> {
                   if (next != null) controller.changeTerm(next);
                 },
               ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  // ── 周末显示开关 ──
+
+  Widget _buildWeekendCard() {
+    final controller = Get.find<ScheduleController>();
+    return Obx(() {
+      final pref = controller.weekendPref.value;
+      final hasWeekend = controller.hasWeekendCourses;
+      final enabled = controller.showWeekend;
+      final hint = pref == null
+          ? (hasWeekend ? '检测到周末有课，已默认开启' : '未检测到周末课程，已默认关闭')
+          : (pref ? '已手动开启' : '已手动关闭');
+      return _Card(
+        child: Row(
+          children: [
+            const Icon(Icons.weekend_outlined,
+                size: 18, color: AppTheme.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '显示周末',
+                    style: TextStyle(fontSize: 14, color: AppTheme.ink),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    hint,
+                    style: const TextStyle(fontSize: 11, color: AppTheme.faint),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: enabled,
+              onChanged: (v) => controller.setShowWeekend(v),
             ),
           ],
         ),

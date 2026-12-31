@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants.dart';
 import '../../core/schedule_utils.dart';
@@ -20,6 +21,8 @@ class ScheduleController extends GetxController {
   final isError = false.obs;
   final termCode = ''.obs;
   final loading = false.obs;
+  /// null 表示跟随自动检测（课表含周末课则默认开启），true/false 表示用户手动设置。
+  final weekendPref = RxnBool();
 
   final _db = ScheduleDb.instance;
 
@@ -30,6 +33,11 @@ class ScheduleController extends GetxController {
   }
 
   Future<void> _bootstrap() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      weekendPref.value = prefs.getBool(AppConstants.prefsShowWeekend);
+    } catch (_) {}
+
     try {
       final cached = await _db.loadSchedule();
       final force = await _db.consumeForceRefresh();
@@ -62,8 +70,24 @@ class ScheduleController extends GetxController {
   List<DateTime> get dates =>
       List.generate(7, (index) => addDays(monday, index));
 
-  List<DateTime> get weekdayDates =>
-      List.generate(AppConstants.weekdayCount, (index) => addDays(monday, index));
+  bool get hasWeekendCourses =>
+      (data.value?.events ?? const <ScheduleEvent>[])
+          .any((e) => e.weekdayIndex >= 6);
+
+  bool get showWeekend => weekendPref.value ?? hasWeekendCourses;
+
+  int get visibleDayCount => showWeekend ? 7 : AppConstants.weekdayCount;
+
+  List<DateTime> get visibleDates =>
+      List.generate(visibleDayCount, (index) => addDays(monday, index));
+
+  Future<void> setShowWeekend(bool value) async {
+    weekendPref.value = value;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AppConstants.prefsShowWeekend, value);
+    } catch (_) {}
+  }
 
   List<ScheduleEvent> get weekendEvents {
     final items = <ScheduleEvent>[];
@@ -97,7 +121,7 @@ class ScheduleController extends GetxController {
   }
 
   String get weekRangeLabel {
-    return '${formatShortDate(monday)} — ${formatShortDate(addDays(monday, AppConstants.weekdayCount - 1))}';
+    return '${formatShortDate(monday)} — ${formatShortDate(addDays(monday, visibleDayCount - 1))}';
   }
 
   String get weekStatus {
@@ -194,6 +218,11 @@ class ScheduleController extends GetxController {
     } finally {
       loading.value = false;
     }
+  }
+
+  Future<void> refreshSchedule() async {
+    if (loading.value) return;
+    await sync(selectedTermCode);
   }
 
   Future<void> changeTerm(String code) async {

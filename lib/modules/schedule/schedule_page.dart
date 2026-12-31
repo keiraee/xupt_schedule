@@ -29,11 +29,14 @@ class SchedulePage extends StatelessWidget {
           final weekStatus = controller.weekStatus;
           final weekOptions = controller.weekOptions;
           final maxWeek = controller.maxWeek;
-          final dayDates = controller.weekdayDates;
+          final dayDates = controller.visibleDates;
+          final showWeekend = controller.showWeekend;
           final weekendEvents = controller.weekendEvents;
+          final loading = controller.loading.value;
           // 触发依赖
           controller.selectedDate.value;
           controller.selectedMonday.value;
+          controller.weekendPref.value;
           controller.data.value;
 
           return Column(
@@ -55,10 +58,12 @@ class SchedulePage extends StatelessWidget {
                       week: week,
                       weekOptions: weekOptions,
                       maxWeek: maxWeek,
+                      loading: loading,
                       onPrev: controller.goPrevWeek,
                       onNext: controller.goNextWeek,
                       onJump: controller.jumpToWeek,
                       onToday: controller.backToToday,
+                      onRefresh: controller.refreshSchedule,
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -92,13 +97,18 @@ class SchedulePage extends StatelessWidget {
                         onReload: () => controller.sync(),
                       )
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
+                        padding: EdgeInsets.fromLTRB(
+                          showWeekend ? 6 : 10,
+                          10,
+                          showWeekend ? 6 : 10,
+                          20,
+                        ),
                         children: [
                           WeekTimetable(
                             dates: dayDates,
                             eventsForDate: controller.eventsForDate,
                           ),
-                          if (weekendEvents.isNotEmpty) ...[
+                          if (!showWeekend && weekendEvents.isNotEmpty) ...[
                             const SizedBox(height: 12),
                             WeekendList(events: weekendEvents),
                           ],
@@ -126,10 +136,12 @@ class _WeekNav extends StatelessWidget {
     required this.week,
     required this.weekOptions,
     required this.maxWeek,
+    required this.loading,
     required this.onPrev,
     required this.onNext,
     required this.onJump,
     required this.onToday,
+    required this.onRefresh,
   });
 
   final String weekHeading;
@@ -137,10 +149,12 @@ class _WeekNav extends StatelessWidget {
   final int? week;
   final List<Map<String, String>> weekOptions;
   final int maxWeek;
+  final bool loading;
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final ValueChanged<int> onJump;
   final VoidCallback onToday;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -220,11 +234,58 @@ class _WeekNav extends StatelessWidget {
                       },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             GhostButton(label: '今天', onTap: onToday),
+            const SizedBox(width: 6),
+            _RefreshButton(loading: loading, onTap: onRefresh),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({required this.loading, required this.onTap});
+
+  final bool loading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: loading ? null : onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Tooltip(
+          message: '刷新课表',
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppTheme.lineStrong),
+            ),
+            child: loading
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppTheme.ink,
+                    ),
+                  )
+                : const Icon(
+                    Icons.refresh,
+                    size: 18,
+                    color: AppTheme.ink,
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }

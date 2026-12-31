@@ -197,6 +197,7 @@ class SchoolSession extends GetxController {
     await prefs.remove(AppConstants.prefsStudentId);
     await prefs.remove(AppConstants.prefsStudentName);
     await prefs.remove(AppConstants.prefsSessionCookie);
+    await prefs.remove(AppConstants.prefsShowWeekend);
     await ScheduleDb.instance.clearSchedule();
     client?.close();
     client = null;
