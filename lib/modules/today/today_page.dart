@@ -30,7 +30,7 @@ class TodayPage extends StatelessWidget {
           final scheduleData = controller.data.value;
           final statusText = controller.status.value;
           final error = controller.isError.value;
-          final week = controller.week;
+          final week = controller.currentWeek;
           // 触发依赖
           controller.selectedDate.value;
 

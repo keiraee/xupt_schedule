@@ -84,6 +84,8 @@ class ScheduleController extends GetxController {
 
   int? get week => academicWeek(monday, termStart);
 
+  int? get currentWeek => academicWeek(startOfDay(DateTime.now()), termStart);
+
   bool get isCurrentWeek => sameDate(monday, startOfWeek(DateTime.now()));
 
   int get maxWeek => data.value?.maxWeek ?? 20;
