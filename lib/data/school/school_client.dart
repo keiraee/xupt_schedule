@@ -151,13 +151,19 @@ class _HttpResult {
 
 class SchoolClient {
   SchoolClient() {
-    _client = HttpClient()
+    _client = _createHttpClient();
+  }
+
+  static const _userAgent =
+      'Mozilla/5.0 (Linux; Android 13; 25102RKBEC) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36';
+
+  static HttpClient _createHttpClient() {
+    return HttpClient()
       ..connectionTimeout = const Duration(seconds: 30)
       ..idleTimeout = const Duration(seconds: 30)
       ..maxConnectionsPerHost = 2
       ..autoUncompress = true
-      ..userAgent =
-          'Mozilla/5.0 (Linux; Android 13; 25102RKBEC) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36';
+      ..userAgent = _userAgent;
   }
 
   static const authOrigin = 'https://auth.xupt.edu.cn';
@@ -878,11 +884,7 @@ class SchoolClient {
         await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
         // Fresh client helps when the old socket was half-closed.
         _client.close(force: true);
-        _client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 30)
-          ..idleTimeout = const Duration(seconds: 30)
-          ..userAgent =
-              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36';
+        _client = _createHttpClient();
       }
       try {
         final response = await _request(
