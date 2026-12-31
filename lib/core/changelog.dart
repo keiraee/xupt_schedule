@@ -18,7 +18,7 @@ class AppChangelog {
   /// 各版本更新说明（新版本放最前面；每条先展示新功能，再展示 Bug 修复）。
   static const entries = <ReleaseNotes>[
     ReleaseNotes(
-      version: '1.1.0',
+      version: '1.2.0',
       features: [
         '接入学生考场查询：在课表与今日页标出考试周徽章、红点与「考」卡片',
         '支持 7 天紧凑课表（含周六、周日），按屏幕高度等比例缩放一屏看全',
