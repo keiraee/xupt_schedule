@@ -11,8 +11,14 @@ void main() {
   Future<void> pumpLogin(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
       AppConstants.prefsDisclaimerAcked: true,
+      AppConstants.prefsLastSeenVersion: AppConstants.appVersion,
     });
-    await tester.pumpWidget(const XuptScheduleApp(startOnSchedule: false));
+    await tester.pumpWidget(
+      const XuptScheduleApp(
+        startOnSchedule: false,
+        enableAutoUpdateCheck: false,
+      ),
+    );
     await tester.pump();
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app/startup_dialogs.dart';
 import 'app/theme.dart';
 import 'core/constants.dart';
 import 'modules/auth/auth_binding.dart';
@@ -41,9 +42,14 @@ Future<void> main() async {
 }
 
 class XuptScheduleApp extends StatefulWidget {
-  const XuptScheduleApp({super.key, required this.startOnSchedule});
+  const XuptScheduleApp({
+    super.key,
+    required this.startOnSchedule,
+    this.enableAutoUpdateCheck = true,
+  });
 
   final bool startOnSchedule;
+  final bool enableAutoUpdateCheck;
 
   @override
   State<XuptScheduleApp> createState() => _XuptScheduleAppState();
@@ -55,9 +61,15 @@ class _XuptScheduleAppState extends State<XuptScheduleApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      showDisclaimerIfNeeded(_navigatorKey.currentContext);
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runStartupPrompts());
+  }
+
+  Future<void> _runStartupPrompts() async {
+    await showDisclaimerIfNeeded(_navigatorKey.currentContext);
+    if (!mounted) return;
+    await showChangelogIfNeeded(_navigatorKey.currentContext);
+    if (!mounted || !widget.enableAutoUpdateCheck) return;
+    await checkAndShowUpdateDialog(_navigatorKey.currentContext);
   }
 
   @override

@@ -8,12 +8,14 @@ class UpdateResult {
     required this.hasUpdate,
     required this.latestVersion,
     this.downloadUrl = '',
+    this.notes = '',
     this.error = '',
   });
 
   final bool hasUpdate;
   final String latestVersion;
   final String downloadUrl;
+  final String notes;
   final String error;
 
   bool get isError => error.isNotEmpty;
@@ -48,6 +50,7 @@ class UpdateService {
         }
 
         final tag = (json['tag_name'] ?? '').toString().replaceFirst('v', '');
+        final notes = (json['body'] ?? '').toString().trim();
         final assets = (json['assets'] as List?) ?? const [];
         var downloadUrl = '';
         for (final asset in assets) {
@@ -68,6 +71,7 @@ class UpdateService {
           hasUpdate: hasUpdate,
           latestVersion: tag,
           downloadUrl: downloadUrl,
+          notes: notes,
         );
       } finally {
         client.close(force: true);
