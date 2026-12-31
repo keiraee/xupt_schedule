@@ -172,7 +172,9 @@ class _DateHeader extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               Text(
-                isWeekend ? '今天是周末' : '$courseCount 节课',
+                courseCount > 0
+                    ? '$courseCount 节课'
+                    : (isWeekend ? '今天是周末' : '0 节课'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
