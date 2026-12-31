@@ -392,6 +392,27 @@ class SchoolClient {
     throw SchoolException(message, code: 'auth_failed');
   }
 
+  bool _isExpiredResponse(_HttpResult response) {
+    if (_isLoginUrl(response.url.toString())) return true;
+    final loc = response.location ?? '';
+    if (response.isRedirect && loc.isNotEmpty) {
+      final target = _abs(response.url, loc).toString();
+      if (_isLoginUrl(target)) return true;
+    }
+    final body = response.body;
+    if (body.contains('ctl00\$txtusername') ||
+        body.contains('ctl00_txtusername') ||
+        RegExp(
+          r'location(?:\.href)?\s*=\s*["' "'" r'][^"' "'" r']*login\.aspx',
+          caseSensitive: false,
+        ).hasMatch(body) ||
+        body.contains('会话已失效') ||
+        body.contains('请重新登录')) {
+      return true;
+    }
+    return false;
+  }
+
   bool _isLoginUrl(String url) {
     final lower = url.toLowerCase();
     if (lower.contains('auth.xupt.edu.cn')) {
@@ -743,7 +764,7 @@ class SchoolClient {
       try {
         final response = await _request('GET', Uri.parse(url),
             headers: _gmisHeaders(schoolHome));
-        if (_isLoginUrl(response.url.toString())) continue;
+        if (_isExpiredResponse(response)) continue;
         final name = _nameFromHtml(response.body);
         if (name.isNotEmpty) return name;
       } catch (_) {}
@@ -764,7 +785,7 @@ class SchoolClient {
 
     final left = await _request('GET', Uri.parse(schoolLeftMenu),
         headers: _gmisHeaders(schoolHome));
-    if (!_isLoginUrl(left.url.toString())) {
+    if (!_isExpiredResponse(left)) {
       studentId = _studentIdFromHtml(left.body);
       if (studentId != null) {
         _knownStudentId = studentId;
@@ -782,13 +803,13 @@ class SchoolClient {
           headers: _gmisHeaders(schoolHome),
         );
         if (probe.body.contains('MainWork_DataGrid1') &&
-            !_isLoginUrl(probe.url.toString())) {
+            !_isExpiredResponse(probe)) {
           _knownStudentId = username;
           return username;
         }
       } catch (_) {}
     }
-    if (_isLoginUrl(left.url.toString()) || _isLoginUrl(home.url.toString())) {
+    if (_isExpiredResponse(left) || _isExpiredResponse(home)) {
       throw SchoolException('学校登录状态已失效，请重新登录。',
           code: 'session_expired');
     }
@@ -895,12 +916,15 @@ class SchoolClient {
             'Connection': 'close',
           },
         );
-        if (_isLoginUrl(response.url.toString())) {
+        if (_isExpiredResponse(response)) {
           throw SchoolException('学校登录状态已失效，请重新登录。',
               code: 'session_expired');
         }
         if (!response.body.contains('MainWork_DataGrid1')) {
-          lastError = '页面无课表数据';
+          final loc = response.location ?? '';
+          lastError = loc.isNotEmpty
+              ? '页面无课表数据（HTTP ${response.statusCode} -> $loc）'
+              : '页面无课表数据（HTTP ${response.statusCode}）';
           continue;
         }
         html = response.body;
@@ -963,7 +987,7 @@ class SchoolClient {
       },
       body: body,
     );
-    if (_isLoginUrl(switched.url.toString())) {
+    if (_isExpiredResponse(switched)) {
       throw SchoolException('学校登录状态已失效，请重新登录。',
           code: 'session_expired');
     }
