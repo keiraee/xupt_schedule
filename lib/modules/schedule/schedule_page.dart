@@ -96,27 +96,37 @@ class SchedulePage extends StatelessWidget {
                         error: error,
                         onReload: () => controller.sync(),
                       )
-                    : ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          showWeekend ? 6 : 10,
-                          10,
-                          showWeekend ? 6 : 10,
-                          20,
-                        ),
-                        children: [
-                          WeekTimetable(
-                            dates: dayDates,
-                            eventsForDate: controller.eventsForDate,
-                          ),
-                          if (!showWeekend && weekendEvents.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            WeekendList(events: weekendEvents),
-                          ],
-                          if (scheduleData.unscheduled.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            UnscheduledList(items: scheduleData.unscheduled),
-                          ],
-                        ],
+                    : LayoutBuilder(
+                        builder: (context, constraints) {
+                          const vPadTop = 8.0;
+                          const vPadBottom = 8.0;
+                          final fitHeight =
+                              constraints.maxHeight - vPadTop - vPadBottom;
+                          return ListView(
+                            padding: EdgeInsets.fromLTRB(
+                              showWeekend ? 6 : 10,
+                              vPadTop,
+                              showWeekend ? 6 : 10,
+                              vPadBottom,
+                            ),
+                            children: [
+                              WeekTimetable(
+                                dates: dayDates,
+                                eventsForDate: controller.eventsForDate,
+                                fitHeight: fitHeight,
+                              ),
+                              if (!showWeekend && weekendEvents.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                WeekendList(events: weekendEvents),
+                              ],
+                              if (scheduleData.unscheduled.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                UnscheduledList(
+                                    items: scheduleData.unscheduled),
+                              ],
+                            ],
+                          );
+                        },
                       ),
               ),
             ],

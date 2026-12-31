@@ -5,16 +5,19 @@ import '../../../core/constants.dart';
 import '../../../core/schedule_utils.dart';
 import '../../../data/school/school_client.dart';
 
-/// 周课表（支持周一至周五与周一至周日两种模式；7天模式自动紧凑缩放）。
+/// 周课表（支持周一至周五与周一至周日两种模式；按可用高度等比例缩放以完整展示全部节次）。
 class WeekTimetable extends StatelessWidget {
   const WeekTimetable({
     super.key,
     required this.dates,
     required this.eventsForDate,
+    this.fitHeight,
   });
 
   final List<DateTime> dates;
   final List<ScheduleEvent> Function(DateTime date) eventsForDate;
+  /// 可用显示高度（传值后按 13 节课等比例压缩/拉伸，尽量一屏完整显示无需上下滑动）。
+  final double? fitHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +34,7 @@ class WeekTimetable extends StatelessWidget {
         dates: dates,
         eventsForDate: eventsForDate,
         compact: compact,
+        fitHeight: fitHeight,
       ),
     );
   }
@@ -41,24 +45,44 @@ class _Grid extends StatelessWidget {
     required this.dates,
     required this.eventsForDate,
     required this.compact,
+    this.fitHeight,
   });
 
   final List<DateTime> dates;
   final List<ScheduleEvent> Function(DateTime date) eventsForDate;
   final bool compact;
+  final double? fitHeight;
 
-  double get headerH => compact ? 38.0 : 42.0;
-  double get breakH => compact ? 18.0 : 22.0;
-  double get rowH => compact ? 68.0 : 86.0;
-  double get periodW => compact ? 36.0 : 46.0;
+  double get headerH => compact ? 36.0 : 40.0;
+  double get breakH => compact ? 16.0 : 18.0;
+  double get periodW => compact ? 36.0 : 44.0;
 
-  double _periodTop(int p) {
+  double get rowH {
+    final h = fitHeight;
+    if (h != null) {
+      // 扣除外框上下 2px 描边
+      final chromeH =
+          headerH + AppConstants.sectionBreaks.length * breakH + 2.0;
+      if (h > chromeH) {
+        return ((h - chromeH) / AppConstants.periods.length).clamp(40.0, 96.0);
+      }
+    }
+    return compact ? 58.0 : 68.0;
+  }
+
+  double get scale {
+    final vScale = (rowH / 64.0).clamp(0.76, 1.10);
+    final hScale = compact ? 0.90 : 1.0;
+    return vScale < hScale ? vScale : hScale;
+  }
+
+  double _periodTop(int p, double rH) {
     var y = headerH;
     for (var i = 0; i <= p; i++) {
       if (AppConstants.sectionBreaks.containsKey(i)) {
         y += breakH;
       }
-      if (i < p) y += rowH;
+      if (i < p) y += rH;
     }
     return y;
   }
@@ -67,20 +91,22 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final dayCount = dates.length;
+    final rH = rowH;
+    final s = scale;
 
     final rows = <Widget>[
       SizedBox(
         height: headerH,
         child: Row(
           children: [
-            _PeriodHeadCell(width: periodW, compact: compact),
+            _PeriodHeadCell(width: periodW, scale: s),
             for (var i = 0; i < dayCount; i++)
               Expanded(
                 child: _DayHead(
                   date: dates[i],
                   label: '周${AppConstants.weekdays[dates[i].weekday - 1]}',
                   isToday: sameDate(dates[i], today),
-                  compact: compact,
+                  scale: s,
                 ),
               ),
           ],
@@ -100,10 +126,11 @@ class _Grid extends StatelessWidget {
             child: Text(
               section,
               style: TextStyle(
-                fontSize: compact ? 10 : 11,
+                fontSize: 10.5 * s,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.faint,
                 letterSpacing: 1.2,
+                height: 1.0,
               ),
             ),
           ),
@@ -114,9 +141,9 @@ class _Grid extends StatelessWidget {
           p: p,
           dates: dates,
           today: today,
-          rowH: rowH,
+          rowH: rH,
           periodW: periodW,
-          compact: compact,
+          scale: s,
         ),
       );
     }
@@ -138,8 +165,8 @@ class _Grid extends StatelessWidget {
               final event = started[i];
               final range = periodRange(event.period);
               final splitW = dayW / started.length;
-              final top = _periodTop(range.start);
-              final height = _periodTop(range.end) + rowH - top;
+              final top = _periodTop(range.start, rH);
+              final height = _periodTop(range.end, rH) + rH - top;
               cards.add(
                 Positioned(
                   left: periodW + d * dayW + i * splitW + inset,
@@ -149,7 +176,8 @@ class _Grid extends StatelessWidget {
                   child: _CourseCard(
                     event: event,
                     isToday: sameDate(dates[d], today),
-                    compact: compact,
+                    scale: s,
+                    cardHeight: height - inset * 2,
                   ),
                 ),
               );
@@ -169,10 +197,10 @@ class _Grid extends StatelessWidget {
 }
 
 class _PeriodHeadCell extends StatelessWidget {
-  const _PeriodHeadCell({required this.width, required this.compact});
+  const _PeriodHeadCell({required this.width, required this.scale});
 
   final double width;
-  final bool compact;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +215,7 @@ class _PeriodHeadCell extends StatelessWidget {
       ),
       child: Text(
         '节次',
-        style: TextStyle(fontSize: compact ? 10 : 11, color: AppTheme.muted),
+        style: TextStyle(fontSize: 10.5 * scale, color: AppTheme.muted),
       ),
     );
   }
@@ -198,13 +226,13 @@ class _DayHead extends StatelessWidget {
     required this.date,
     required this.label,
     required this.isToday,
-    required this.compact,
+    required this.scale,
   });
 
   final DateTime date;
   final String label;
   final bool isToday;
-  final bool compact;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -223,16 +251,18 @@ class _DayHead extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: compact ? 11.5 : 13,
+              fontSize: 12 * scale,
               fontWeight: FontWeight.w700,
               color: isToday ? Colors.white : AppTheme.ink,
+              height: 1.1,
             ),
           ),
           Text(
             '${date.month}/${date.day}',
             style: TextStyle(
-              fontSize: compact ? 9 : 10,
+              fontSize: 9.5 * scale,
               color: isToday ? Colors.white70 : AppTheme.muted,
+              height: 1.1,
             ),
           ),
         ],
@@ -248,7 +278,7 @@ class _PeriodRow extends StatelessWidget {
     required this.today,
     required this.rowH,
     required this.periodW,
-    required this.compact,
+    required this.scale,
   });
 
   final int p;
@@ -256,7 +286,7 @@ class _PeriodRow extends StatelessWidget {
   final DateTime today;
   final double rowH;
   final double periodW;
-  final bool compact;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
@@ -284,24 +314,27 @@ class _PeriodRow extends StatelessWidget {
                 Text(
                   period.startsWith('中午') ? '午${period.substring(2)}' : period,
                   style: TextStyle(
-                    fontSize: compact ? 11 : 13,
+                    fontSize: 12 * scale,
                     fontWeight: FontWeight.w800,
+                    height: 1.1,
                   ),
                 ),
                 if (parts.isNotEmpty)
                   Text(
                     parts.first,
                     style: TextStyle(
-                      fontSize: compact ? 8 : 9,
+                      fontSize: 8.5 * scale,
                       color: AppTheme.muted,
+                      height: 1.1,
                     ),
                   ),
                 if (parts.length > 1)
                   Text(
                     parts.last,
                     style: TextStyle(
-                      fontSize: compact ? 8 : 9,
+                      fontSize: 8.5 * scale,
                       color: AppTheme.muted,
+                      height: 1.1,
                     ),
                   ),
               ],
@@ -331,12 +364,14 @@ class _CourseCard extends StatelessWidget {
   const _CourseCard({
     required this.event,
     required this.isToday,
-    required this.compact,
+    required this.scale,
+    required this.cardHeight,
   });
 
   final ScheduleEvent event;
   final bool isToday;
-  final bool compact;
+  final double scale;
+  final double cardHeight;
 
   static const _palette = <Color>[
     Color(0xFFDCEBFF),
@@ -352,11 +387,12 @@ class _CourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = periodRange(event.period);
     final bg = _palette[event.course.hashCode.abs() % _palette.length];
-    final lines = r.rowspan >= 3 ? 6 : (r.rowspan >= 2 ? 4 : 3);
+    final lines = r.rowspan >= 3 ? 5 : (r.rowspan >= 2 ? 3 : 2);
+    final tight = cardHeight < 54;
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(compact ? 6 : 8),
+      borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.hardEdge,
       child: InkWell(
         onTap: () => _showDetail(context),
@@ -369,9 +405,10 @@ class _CourseCard extends StatelessWidget {
                 : null,
           ),
           child: Padding(
-            padding: compact
-                ? const EdgeInsets.fromLTRB(4, 3, 4, 3)
-                : const EdgeInsets.fromLTRB(6, 5, 6, 5),
+            padding: EdgeInsets.symmetric(
+              horizontal: 4 * scale,
+              vertical: (tight ? 2 : 3.5) * scale,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -380,35 +417,36 @@ class _CourseCard extends StatelessWidget {
                   maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: compact ? 10.5 : 12,
+                    fontSize: 11.2 * scale,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ink,
-                    height: compact ? 1.18 : 1.25,
+                    height: 1.18,
                   ),
                 ),
                 if (event.location.isNotEmpty) ...[
-                  SizedBox(height: compact ? 2 : 3),
+                  SizedBox(height: 1.5 * scale),
                   Text(
                     event.location,
-                    maxLines: 2,
+                    maxLines: tight ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: compact ? 9.5 : 11,
+                      fontSize: 10 * scale,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.ink,
-                      height: 1.18,
+                      height: 1.15,
                     ),
                   ),
                 ],
-                if (event.teacher.isNotEmpty) ...[
-                  SizedBox(height: compact ? 1 : 2),
+                if (event.teacher.isNotEmpty && !tight) ...[
+                  SizedBox(height: 1.5 * scale),
                   Text(
                     event.teacher,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: compact ? 9.5 : 11,
+                      fontSize: 9.8 * scale,
                       color: AppTheme.muted,
+                      height: 1.15,
                     ),
                   ),
                 ],
