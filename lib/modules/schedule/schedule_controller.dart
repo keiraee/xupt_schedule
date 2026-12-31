@@ -126,7 +126,19 @@ class ScheduleController extends GetxController {
 
   bool get isCurrentWeek => sameDate(monday, startOfWeek(DateTime.now()));
 
-  int get maxWeek => data.value?.maxWeek ?? 20;
+  int get maxWeek {
+    var max = data.value?.maxWeek ?? 20;
+    final start = termStart;
+    if (start != null) {
+      for (final exam in data.value?.exams ?? const <ExamItem>[]) {
+        final dt = exam.dateTime;
+        if (dt == null) continue;
+        final w = academicWeek(dt, start);
+        if (w != null && w > max) max = w;
+      }
+    }
+    return max;
+  }
 
   String get weekHeading {
     final current = week;
