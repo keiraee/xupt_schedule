@@ -8,7 +8,7 @@ import '../../core/schedule_utils.dart';
 import '../../data/school/school_client.dart';
 import '../schedule/schedule_controller.dart';
 
-class TodayPage extends StatelessWidget {
+class TodayPage extends StatefulWidget {
   const TodayPage({super.key, this.onGoSchedule});
 
   static const routeName = '/today';
@@ -17,16 +17,46 @@ class TodayPage extends StatelessWidget {
   final VoidCallback? onGoSchedule;
 
   @override
+  State<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
+  DateTime _lastDay = startOfDay(DateTime.now());
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final today = startOfDay(DateTime.now());
+      if (!sameDate(today, _lastDay) && mounted) {
+        setState(() => _lastDay = today);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final controller = Get.find<ScheduleController>();
-    final now = DateTime.now();
-    final today = startOfDay(now);
-    final weekdayIndex = now.weekday; // 1=Mon .. 7=Sun
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F5F1),
       body: SafeArea(
         child: Obx(() {
+          final now = DateTime.now();
+          final today = startOfDay(now);
+          _lastDay = today;
+          final weekdayIndex = now.weekday; // 1=Mon .. 7=Sun
           final scheduleData = controller.data.value;
           final statusText = controller.status.value;
           final error = controller.isError.value;
@@ -57,7 +87,7 @@ class TodayPage extends StatelessWidget {
                     : totalItems == 0
                         ? _EmptyState(
                             isWeekend: isWeekend,
-                            onGoSchedule: onGoSchedule,
+                            onGoSchedule: widget.onGoSchedule,
                           )
                         : ListView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
