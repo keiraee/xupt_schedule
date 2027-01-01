@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/startup_dialogs.dart';
 import '../../app/theme.dart';
 import '../../app/widgets.dart';
 import '../../core/constants.dart';
@@ -35,7 +36,7 @@ class _AboutPageState extends State<AboutPage> {
       _snack(result.error);
     } else if (result.hasUpdate) {
       setState(() => _updateAvailable = result);
-      _snack('发现新版本 v${result.latestVersion}');
+      await showUpdateDialog(context, result: result);
     } else {
       _snack('当前已是最新版本');
     }
@@ -263,9 +264,10 @@ class _AboutPageState extends State<AboutPage> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _updateAvailable!.downloadUrl.isEmpty
-                    ? null
-                    : () => _openUrl(_updateAvailable!.downloadUrl),
+                onPressed: () => showUpdateDialog(
+                  context,
+                  result: _updateAvailable!,
+                ),
                 icon: const Icon(Icons.download, size: 18),
                 label: Text('下载 v${_updateAvailable!.latestVersion}'),
               ),

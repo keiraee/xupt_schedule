@@ -1,13 +1,43 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import '../../core/constants.dart';
+
+class UpdateAsset {
+  const UpdateAsset({
+    required this.name,
+    required this.url,
+    this.size = 0,
+  });
+
+  final String name;
+  final String url;
+  final int size;
+}
+
+class ParsedReleaseNotes {
+  const ParsedReleaseNotes({
+    this.features = const [],
+    this.fixes = const [],
+    this.others = const [],
+  });
+
+  final List<String> features;
+  final List<String> fixes;
+  final List<String> others;
+
+  bool get hasSections => features.isNotEmpty || fixes.isNotEmpty;
+  bool get isEmpty => features.isEmpty && fixes.isEmpty && others.isEmpty;
+}
 
 class UpdateResult {
   const UpdateResult({
     required this.hasUpdate,
     required this.latestVersion,
     this.downloadUrl = '',
+    this.apkSize = 0,
     this.notes = '',
     this.error = '',
   });
@@ -15,21 +45,152 @@ class UpdateResult {
   final bool hasUpdate;
   final String latestVersion;
   final String downloadUrl;
+  final int apkSize;
   final String notes;
   final String error;
 
   bool get isError => error.isNotEmpty;
+
+  ParsedReleaseNotes get parsedNotes => UpdateService.parseReleaseNotes(notes);
+}
+
+class UpdateCancelToken {
+  bool _cancelled = false;
+  HttpClient? _client;
+
+  bool get isCancelled => _cancelled;
+
+  void attach(HttpClient client) {
+    _client = client;
+    if (_cancelled) {
+      client.close(force: true);
+    }
+  }
+
+  void cancel() {
+    _cancelled = true;
+    _client?.close(force: true);
+  }
 }
 
 class UpdateService {
+  static const _channel = MethodChannel('edu.xupt.xupt_schedule_app/updater');
+
+  /// 解析 GitHub Release 正文为「新功能 / Bug 修复 / 其他」列表。
+  static ParsedReleaseNotes parseReleaseNotes(String raw) {
+    final features = <String>[];
+    final fixes = <String>[];
+    final others = <String>[];
+
+    var section = 'other'; // 'feature' | 'fix' | 'other'
+    for (final rawLine in raw.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+
+      if (line.startsWith('#')) {
+        final heading = line.replaceFirst(RegExp(r'^#+\s*'), '').toLowerCase();
+        if (heading.contains('新功能') ||
+            heading.contains('新增') ||
+            heading.contains('feature')) {
+          section = 'feature';
+        } else if (heading.contains('修复') ||
+            heading.contains('bug') ||
+            heading.contains('fix')) {
+          section = 'fix';
+        } else {
+          section = 'other';
+        }
+        continue;
+      }
+
+      final cleaned = line
+          .replaceFirst(RegExp(r'^[-*•]\s+'), '')
+          .replaceAll('**', '')
+          .trim();
+      if (cleaned.isEmpty) continue;
+
+      switch (section) {
+        case 'feature':
+          features.add(cleaned);
+        case 'fix':
+          fixes.add(cleaned);
+        default:
+          others.add(cleaned);
+      }
+    }
+
+    return ParsedReleaseNotes(
+      features: features,
+      fixes: fixes,
+      others: others,
+    );
+  }
+
+  /// 按设备 ABI 优先选择最匹配的分架构 APK；无匹配时退回首个 APK。
+  static UpdateAsset? selectBestApkAsset(
+    List<UpdateAsset> assets,
+    List<String> deviceAbis,
+  ) {
+    final apks =
+        assets.where((a) => a.name.toLowerCase().endsWith('.apk')).toList();
+    if (apks.isEmpty) return null;
+
+    for (final abi in deviceAbis) {
+      final lower = abi.toLowerCase();
+      for (final asset in apks) {
+        if (asset.name.toLowerCase().contains(lower)) {
+          return asset;
+        }
+      }
+    }
+    return apks.first;
+  }
+
+  Future<List<String>> _getDeviceAbis() async {
+    try {
+      final list = await _channel.invokeListMethod<String>('getAbis');
+      return list ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String> _getCacheDir() async {
+    final dir = await _channel.invokeMethod<String>('getCacheDir');
+    if (dir == null || dir.isEmpty) {
+      throw const FileSystemException('无法获取应用缓存目录');
+    }
+    return dir;
+  }
+
+  Future<bool> canInstallPackages() async {
+    try {
+      return await _channel.invokeMethod<bool>('canInstallPackages') ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> openInstallSettings() async {
+    await _channel.invokeMethod<bool>('openInstallSettings');
+  }
+
+  Future<void> installApk(String path) async {
+    await _channel.invokeMethod<bool>('installApk', {'path': path});
+  }
+
   Future<UpdateResult> check() async {
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 10);
       try {
-        final request = await client.getUrl(Uri.parse(AppConstants.releasesApi));
+        final request =
+            await client.getUrl(Uri.parse(AppConstants.releasesApi));
         request.headers.set('Accept', 'application/vnd.github+json');
-        final response = await request.close().timeout(const Duration(seconds: 15));
-        final bytes = await response.fold<List<int>>([], (p, c) => p..addAll(c));
+        final response =
+            await request.close().timeout(const Duration(seconds: 15));
+        final bytes =
+            await response.fold<List<int>>([], (p, c) => p..addAll(c));
         final body = utf8.decode(bytes, allowMalformed: true);
 
         if (response.statusCode != 200) {
@@ -42,7 +203,7 @@ class UpdateService {
 
         final json = jsonDecode(body);
         if (json is! Map) {
-          return UpdateResult(
+          return const UpdateResult(
             hasUpdate: false,
             latestVersion: '',
             error: '响应格式异常',
@@ -51,17 +212,21 @@ class UpdateService {
 
         final tag = (json['tag_name'] ?? '').toString().replaceFirst('v', '');
         final notes = (json['body'] ?? '').toString().trim();
-        final assets = (json['assets'] as List?) ?? const [];
-        var downloadUrl = '';
-        for (final asset in assets) {
+        final rawAssets = (json['assets'] as List?) ?? const [];
+        final assets = <UpdateAsset>[];
+        for (final asset in rawAssets) {
           if (asset is Map) {
-            final name = (asset['name'] ?? '').toString().toLowerCase();
-            if (name.endsWith('.apk')) {
-              downloadUrl = (asset['browser_download_url'] ?? '').toString();
-              break;
+            final name = (asset['name'] ?? '').toString();
+            final url = (asset['browser_download_url'] ?? '').toString();
+            final size = (asset['size'] as num?)?.toInt() ?? 0;
+            if (name.isNotEmpty && url.isNotEmpty) {
+              assets.add(UpdateAsset(name: name, url: url, size: size));
             }
           }
         }
+
+        final abis = await _getDeviceAbis();
+        final best = selectBestApkAsset(assets, abis);
 
         final current = _normalizeVersion(AppConstants.appVersion);
         final latest = _normalizeVersion(tag);
@@ -70,7 +235,8 @@ class UpdateService {
         return UpdateResult(
           hasUpdate: hasUpdate,
           latestVersion: tag,
-          downloadUrl: downloadUrl,
+          downloadUrl: best?.url ?? '',
+          apkSize: best?.size ?? 0,
           notes: notes,
         );
       } finally {
@@ -97,6 +263,100 @@ class UpdateService {
     }
   }
 
+  /// 应用内流式下载 APK，支持取消与进度回调，返回最终落盘路径。
+  Future<String> downloadApk({
+    required String url,
+    required String version,
+    int expectedSize = 0,
+    required void Function(int received, int total) onProgress,
+    UpdateCancelToken? cancelToken,
+  }) async {
+    final cacheRoot = await _getCacheDir();
+    final updatesDir = Directory('$cacheRoot/updates');
+    if (!updatesDir.existsSync()) {
+      updatesDir.createSync(recursive: true);
+    } else {
+      // 清理旧的残留安装包，避免占用缓存空间
+      for (final entity in updatesDir.listSync()) {
+        if (entity is File) {
+          try {
+            entity.deleteSync();
+          } catch (_) {}
+        }
+      }
+    }
+
+    final safeVer = version.replaceAll(RegExp(r'[^0-9A-Za-z._-]'), '_');
+    final partFile = File('${updatesDir.path}/xupt_schedule_$safeVer.apk.part');
+    final targetFile = File('${updatesDir.path}/xupt_schedule_$safeVer.apk');
+
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    cancelToken?.attach(client);
+    IOSink? sink;
+
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.followRedirects = true;
+      request.maxRedirects = 8;
+      final response =
+          await request.close().timeout(const Duration(seconds: 30));
+
+      if (response.statusCode != 200) {
+        throw HttpException('下载失败，服务器返回 ${response.statusCode}');
+      }
+
+      final total = response.contentLength > 0
+          ? response.contentLength
+          : expectedSize;
+      var received = 0;
+      sink = partFile.openWrite();
+
+      await for (final chunk in response) {
+        if (cancelToken?.isCancelled == true) {
+          throw const UpdateCancelledException();
+        }
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress(received, total);
+      }
+
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (total > 0 && received < total) {
+        throw const HttpException('安装包下载不完整，请重试');
+      }
+
+      if (targetFile.existsSync()) {
+        targetFile.deleteSync();
+      }
+      await partFile.rename(targetFile.path);
+      return targetFile.path;
+    } on UpdateCancelledException {
+      await _safeCleanup(sink, partFile);
+      rethrow;
+    } on SocketException {
+      await _safeCleanup(sink, partFile);
+      throw const SocketException('网络连接失败，请检查网络后重试');
+    } catch (_) {
+      await _safeCleanup(sink, partFile);
+      rethrow;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> _safeCleanup(IOSink? sink, File partFile) async {
+    try {
+      await sink?.close();
+    } catch (_) {}
+    try {
+      if (partFile.existsSync()) partFile.deleteSync();
+    } catch (_) {}
+  }
+
   List<int> _normalizeVersion(String version) {
     final cleaned = version.replaceFirst(RegExp(r'\+.*$'), '');
     return cleaned.split('.').map((p) => int.tryParse(p) ?? 0).toList();
@@ -112,4 +372,11 @@ class UpdateService {
     }
     return false;
   }
+}
+
+class UpdateCancelledException implements Exception {
+  const UpdateCancelledException();
+
+  @override
+  String toString() => '下载已取消';
 }

@@ -1,8 +1,34 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xupt_schedule_app/app/startup_dialogs.dart';
 import 'package:xupt_schedule_app/core/constants.dart';
+import 'package:xupt_schedule_app/modules/about/update_service.dart';
+
+class _FakeUpdateService extends UpdateService {
+  final completer = Completer<String>();
+  void Function(int received, int total)? lastOnProgress;
+
+  @override
+  Future<String> downloadApk({
+    required String url,
+    required String version,
+    int expectedSize = 0,
+    required void Function(int received, int total) onProgress,
+    UpdateCancelToken? cancelToken,
+  }) {
+    lastOnProgress = onProgress;
+    return completer.future;
+  }
+
+  @override
+  Future<bool> canInstallPackages() async => true;
+
+  @override
+  Future<void> installApk(String path) async {}
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -109,5 +135,111 @@ void main() {
     await tester.pumpAndSettle();
     await f;
     expect(retries, 1);
+  });
+
+  test('parseReleaseNotes splits features and fixes sections', () {
+    final parsed = UpdateService.parseReleaseNotes('''
+### 新功能
+- 接入学生成绩查询
+- 新增考前倒计时
+
+### Bug 修复
+- 修复弹窗按钮竖排
+''');
+    expect(parsed.features, ['接入学生成绩查询', '新增考前倒计时']);
+    expect(parsed.fixes, ['修复弹窗按钮竖排']);
+  });
+
+  test('selectBestApkAsset prefers matching device ABI', () {
+    const assets = [
+      UpdateAsset(name: 'app-armeabi-v7a.apk', url: 'https://x/v7a.apk'),
+      UpdateAsset(name: 'app-arm64-v8a.apk', url: 'https://x/arm64.apk'),
+      UpdateAsset(name: 'app-x86_64.apk', url: 'https://x/x64.apk'),
+    ];
+    expect(
+      UpdateService.selectBestApkAsset(assets, ['arm64-v8a', 'armeabi-v7a'])?.url,
+      'https://x/arm64.apk',
+    );
+    expect(
+      UpdateService.selectBestApkAsset(assets, ['unknown'])?.url,
+      'https://x/v7a.apk',
+    );
+  });
+
+  testWidgets('update dialog persists skip-today and shows in-app progress',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              ctx = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+
+    const result = UpdateResult(
+      hasUpdate: true,
+      latestVersion: '1.3.0',
+      downloadUrl: 'https://example.com/app-arm64-v8a.apk',
+      apkSize: 10 * 1024 * 1024,
+      notes: '### 新功能\n- 应用内更新进度\n### Bug 修复\n- 修复弹窗布局',
+    );
+
+    // 1. 勾选「今日不再提示」并点击「取消」
+    final skipFuture = showUpdateDialog(
+      ctx,
+      result: result,
+      allowSkipToday: true,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本'), findsOneWidget);
+    expect(find.text('v1.3.0'), findsOneWidget);
+    expect(find.text('新功能'), findsOneWidget);
+    expect(find.text('Bug 修复'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('新功能')).dy,
+      lessThan(tester.getTopLeft(find.text('Bug 修复')).dy),
+    );
+
+    await tester.tap(find.text('今日不再提示'));
+    await tester.pump();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await skipFuture;
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(AppConstants.prefsUpdateDismissDate), isNotNull);
+
+    // 2. 点击「立即更新」切换到应用内下载进度视图
+    final fake = _FakeUpdateService();
+    final dlFuture = showUpdateDialog(
+      ctx,
+      result: result,
+      allowSkipToday: false,
+      service: fake,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('立即更新'));
+    await tester.pump();
+
+    expect(find.text('正在下载 v1.3.0'), findsOneWidget);
+    fake.lastOnProgress?.call(5 * 1024 * 1024, 10 * 1024 * 1024);
+    await tester.pump();
+    expect(find.text('5.0 / 10.0 MB'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+
+    await tester.tap(find.text('取消下载'));
+    fake.completer.completeError(const UpdateCancelledException());
+    await tester.pumpAndSettle();
+    expect(find.text('发现新版本'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await dlFuture;
   });
 }

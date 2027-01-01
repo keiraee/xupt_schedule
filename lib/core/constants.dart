@@ -17,6 +17,7 @@ class AppConstants {
   static const prefsStudentName = 'student_name';
   static const prefsShowWeekend = 'show_weekend';
   static const prefsLastSeenVersion = 'last_seen_version';
+  static const prefsUpdateDismissDate = 'update_dismiss_date';
 
   static const knownTermStarts = <String, String>{
     '2025-2026（二）': '2026-03-02',
