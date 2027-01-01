@@ -27,3 +27,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/xupt_badge.png
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: LXGWWenKai
+      fonts:
+        - asset: assets/fonts/LXGWWenKai-Regular-Subset.ttf
+          weight: 400
+        - asset: assets/fonts/LXGWWenKai-Medium-Subset.ttf
+          weight: 700

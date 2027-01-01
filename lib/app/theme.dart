@@ -32,9 +32,13 @@ class AppTheme {
   static const tagWeekBg = Color(0xFFF4ECEB);
   static const tagWeek = Color(0xFF6D4540);
 
+  // 全局字体：霞鹜文楷（GB2312 全量 6,763 字 + 项目字符 + 常用标点子集）
+  static const fontFamily = 'LXGWWenKai';
+
   static ThemeData light() {
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: ink,
         brightness: Brightness.light,
@@ -44,7 +48,11 @@ class AppTheme {
     );
 
     return base.copyWith(
-      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
+      textTheme: base.textTheme.apply(
+        bodyColor: ink,
+        displayColor: ink,
+        fontFamily: fontFamily,
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: ink,

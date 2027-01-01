@@ -67,6 +67,12 @@ class _AboutPageState extends State<AboutPage> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: AppTheme.faint),
             ),
+            const SizedBox(height: 4),
+            const Text(
+              '字体：霞鹜文楷（LXGW WenKai · OFL 1.1）',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: AppTheme.faint),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
