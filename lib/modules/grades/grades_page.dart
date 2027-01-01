@@ -26,7 +26,8 @@ class GradesPage extends StatelessWidget {
             children: [
               // ── 顶栏 ──
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   border: Border(
@@ -34,23 +35,15 @@ class GradesPage extends StatelessWidget {
                   ),
                 ),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        const Text(
-                          '成绩',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.ink,
-                          ),
-                        ),
-                        const Spacer(),
-                        _RefreshButton(
-                          loading: loading,
-                          onTap: controller.refreshGrades,
-                        ),
-                      ],
+                    const Text(
+                      '成绩',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
                     ),
                     if (errorText.isNotEmpty && !expired) ...[
                       const SizedBox(height: 6),
@@ -105,47 +98,6 @@ class GradesPage extends StatelessWidget {
             ],
           );
         }),
-      ),
-    );
-  }
-}
-
-class _RefreshButton extends StatelessWidget {
-  const _RefreshButton({required this.loading, required this.onTap});
-
-  final bool loading;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: loading ? null : onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Tooltip(
-          message: '刷新成绩',
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: AppTheme.lineStrong),
-            ),
-            child: loading
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppTheme.ink,
-                    ),
-                  )
-                : const Icon(Icons.refresh, size: 18, color: AppTheme.ink),
-          ),
-        ),
       ),
     );
   }
@@ -544,7 +496,7 @@ class _EmptyGrades extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            filtered ? '可以切换其他分类查看' : '出分后点击右上角刷新即可获取',
+            filtered ? '可以切换其他分类查看' : '出分后下拉刷新即可获取',
             style: const TextStyle(fontSize: 12, color: AppTheme.muted),
           ),
         ],

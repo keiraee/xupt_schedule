@@ -62,6 +62,15 @@ class _AboutPageState extends State<AboutPage> {
             _buildUpdateCard(),
             const SizedBox(height: 12),
             _buildLinkCard(),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _confirmLogout(context),
+                icon: const Icon(Icons.logout, size: 18),
+                label: const Text('退出登录'),
+              ),
+            ),
             const SizedBox(height: 28),
             const Text(
               '作者：keiraee',
@@ -93,15 +102,6 @@ class _AboutPageState extends State<AboutPage> {
                 ),
               );
             }),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _confirmLogout(context),
-                icon: const Icon(Icons.logout, size: 18),
-                label: const Text('退出登录'),
-              ),
-            ),
           ],
         ),
       ),
