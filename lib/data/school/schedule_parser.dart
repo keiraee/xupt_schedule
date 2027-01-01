@@ -338,3 +338,92 @@ List<ExamItem> parseExamsHtml(String html) {
   });
   return exams;
 }
+
+bool _isRedElement(dom.Element el) {
+  final style = (el.attributes['style'] ?? '').toLowerCase();
+  final colorAttr = (el.attributes['color'] ?? '').toLowerCase();
+  if (RegExp(r'color\s*:\s*(red|#f00\b|#ff0000\b|rgb\(\s*255\s*,\s*0\s*,\s*0\s*\))')
+          .hasMatch(style) ||
+      colorAttr == 'red' ||
+      colorAttr == '#ff0000' ||
+      colorAttr == '#f00') {
+    return true;
+  }
+  for (final child in el.children) {
+    if (_isRedElement(child)) return true;
+  }
+  return false;
+}
+
+List<GradeItem> _readGradeTable(dom.Element? table, {required bool isDegree}) {
+  if (table == null) return const [];
+  final tbody = table.children.cast<dom.Element?>().firstWhere(
+        (el) => (el?.localName ?? '').toLowerCase() == 'tbody',
+        orElse: () => null,
+      );
+  final trs = (tbody ?? table)
+      .children
+      .where((el) => (el.localName ?? '').toLowerCase() == 'tr')
+      .toList();
+  if (trs.length <= 1) return const [];
+
+  final items = <GradeItem>[];
+  for (var i = 1; i < trs.length; i++) {
+    final tr = trs[i];
+    final cells = tr.children
+        .where((el) =>
+            (el.localName?.toLowerCase() == 'td') ||
+            (el.localName?.toLowerCase() == 'th'))
+        .toList();
+    if (cells.length < 5) continue;
+    final values = cells
+        .map((c) => _cellText(c).replaceAll(RegExp(r'\s+'), ' ').trim())
+        .toList();
+    final course = values[0];
+    if (course.isEmpty || course.contains('没查询到相关内容')) continue;
+    final needsEval = _isRedElement(tr);
+    items.add(GradeItem(
+      course: course,
+      credits: values[1],
+      term: values[2],
+      score: values[3],
+      scoreType: values[4],
+      isDegree: isDegree,
+      needsEvaluation: needsEval,
+    ));
+  }
+  return items;
+}
+
+String _spanText(dom.Document doc, String id, [String fallback = '']) {
+  final text = doc.getElementById(id)?.text ?? '';
+  final cleaned = text.replaceAll('\xa0', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return cleaned.isEmpty ? fallback : cleaned;
+}
+
+GradeData parseGradesHtml(String html) {
+  final doc = html_parser.parse(html);
+  final degreeTable = doc.getElementById('MainWork_dgData');
+  final electiveTable = doc.getElementById('MainWork_Datagrid1');
+  if (degreeTable == null && electiveTable == null) {
+    throw SchoolException('没有找到成绩表格；页面可能是登录页，或登录会话已经失效。',
+        code: 'session_expired');
+  }
+
+  final items = <GradeItem>[
+    ..._readGradeTable(degreeTable, isDegree: true),
+    ..._readGradeTable(electiveTable, isDegree: false),
+  ];
+
+  final summary = GradeSummary(
+    degreeCredits: _spanText(doc, 'MainWork_lblxwxf', '0.0'),
+    electiveCredits: _spanText(doc, 'MainWork_lblxxxf', '0.0'),
+    earnedCredits: _spanText(doc, 'MainWork_lblyxxf', '0.0'),
+    requiredCredits: _spanText(doc, 'MainWork_lblyxxf1', '0.0'),
+    weightedAvg: _spanText(doc, 'MainWork_lbljqcj', '0.00'),
+    proposalStatus: _spanText(doc, 'MainWork_lblkt'),
+    creditStatus: _spanText(doc, 'MainWork_lblzt'),
+  );
+
+  return GradeData(summary: summary, items: items);
+}

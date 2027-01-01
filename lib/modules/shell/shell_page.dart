@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../about/about_page.dart';
+import '../grades/grades_page.dart';
 import '../schedule/schedule_page.dart';
 import '../today/today_page.dart';
 
@@ -27,7 +28,9 @@ class _ShellPageState extends State<ShellPage> {
             ? TodayPage(key: const ValueKey(0), onGoSchedule: _goSchedule)
             : _index == 1
                 ? const SchedulePage(key: ValueKey(1))
-                : const AboutPage(key: ValueKey(2)),
+                : _index == 2
+                    ? const GradesPage(key: ValueKey(2))
+                    : const AboutPage(key: ValueKey(3)),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
@@ -46,6 +49,11 @@ class _ShellPageState extends State<ShellPage> {
             icon: Icon(Icons.calendar_view_week_outlined),
             selectedIcon: Icon(Icons.calendar_view_week),
             label: '课表',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school),
+            label: '成绩',
           ),
           NavigationDestination(
             icon: Icon(Icons.info_outline),

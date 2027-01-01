@@ -10,7 +10,7 @@ class ScheduleDb {
   static final ScheduleDb instance = ScheduleDb._();
 
   static const _dbName = 'xupt_schedule.db';
-  static const _dbVersion = 2;
+  static const _dbVersion = 3;
 
   Database? _db;
 
@@ -33,6 +33,36 @@ class ScheduleDb {
     if (oldVersion < 2) {
       await _createExamsTable(db);
     }
+    if (oldVersion < 3) {
+      await _createGradesTables(db);
+    }
+  }
+
+  Future<void> _createGradesTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS grade_summary(
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        degree_credits TEXT NOT NULL DEFAULT '0.0',
+        elective_credits TEXT NOT NULL DEFAULT '0.0',
+        earned_credits TEXT NOT NULL DEFAULT '0.0',
+        required_credits TEXT NOT NULL DEFAULT '0.0',
+        weighted_avg TEXT NOT NULL DEFAULT '0.00',
+        proposal_status TEXT NOT NULL DEFAULT '',
+        credit_status TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS grades(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        course TEXT NOT NULL,
+        credits TEXT NOT NULL DEFAULT '',
+        term TEXT NOT NULL DEFAULT '',
+        score TEXT NOT NULL DEFAULT '',
+        score_type TEXT NOT NULL DEFAULT '',
+        is_degree INTEGER NOT NULL DEFAULT 0,
+        needs_evaluation INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
   Future<void> _createExamsTable(Database db) async {
@@ -99,6 +129,7 @@ class ScheduleDb {
       )
     ''');
     await _createExamsTable(db);
+    await _createGradesTables(db);
   }
 
   /// 整表替换写入课表（事务）。
@@ -237,8 +268,73 @@ class ScheduleDb {
       await txn.delete('events');
       await txn.delete('unscheduled');
       await txn.delete('exams');
+      await txn.delete('grades');
+      await txn.delete('grade_summary');
       await txn.delete('meta');
     });
+  }
+
+  Future<void> saveGrades(GradeData data) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('grades');
+      await txn.delete('grade_summary');
+      await txn.insert('grade_summary', {
+        'id': 1,
+        'degree_credits': data.summary.degreeCredits,
+        'elective_credits': data.summary.electiveCredits,
+        'earned_credits': data.summary.earnedCredits,
+        'required_credits': data.summary.requiredCredits,
+        'weighted_avg': data.summary.weightedAvg,
+        'proposal_status': data.summary.proposalStatus,
+        'credit_status': data.summary.creditStatus,
+      });
+      final batch = txn.batch();
+      for (final g in data.items) {
+        batch.insert('grades', {
+          'course': g.course,
+          'credits': g.credits,
+          'term': g.term,
+          'score': g.score,
+          'score_type': g.scoreType,
+          'is_degree': g.isDegree ? 1 : 0,
+          'needs_evaluation': g.needsEvaluation ? 1 : 0,
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  Future<GradeData?> loadGrades() async {
+    final db = await database;
+    final summaryRows = await db.query('grade_summary', limit: 1);
+    if (summaryRows.isEmpty) return null;
+    final s = summaryRows.first;
+    final gradeRows = await db.query('grades', orderBy: 'id ASC');
+    return GradeData(
+      summary: GradeSummary(
+        degreeCredits: s['degree_credits'] as String? ?? '0.0',
+        electiveCredits: s['elective_credits'] as String? ?? '0.0',
+        earnedCredits: s['earned_credits'] as String? ?? '0.0',
+        requiredCredits: s['required_credits'] as String? ?? '0.0',
+        weightedAvg: s['weighted_avg'] as String? ?? '0.00',
+        proposalStatus: s['proposal_status'] as String? ?? '',
+        creditStatus: s['credit_status'] as String? ?? '',
+      ),
+      items: gradeRows
+          .map(
+            (r) => GradeItem(
+              course: r['course'] as String? ?? '',
+              credits: r['credits'] as String? ?? '',
+              term: r['term'] as String? ?? '',
+              score: r['score'] as String? ?? '',
+              scoreType: r['score_type'] as String? ?? '',
+              isDegree: (r['is_degree'] as int? ?? 0) == 1,
+              needsEvaluation: (r['needs_evaluation'] as int? ?? 0) == 1,
+            ),
+          )
+          .toList(),
+    );
   }
 
   Future<void> markForceRefresh() async {

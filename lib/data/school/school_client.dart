@@ -177,6 +177,8 @@ class SchoolClient {
       'https://gmis.xupt.edu.cn/pyxx/pygl/kbcx_xs.aspx';
   static const schoolExams =
       'https://gmis.xupt.edu.cn/pyxx/grgl/xskskccx.aspx';
+  static const schoolGrades =
+      'https://gmis.xupt.edu.cn/pyxx/grgl/xskccjcx.aspx';
   static const schoolAppId = '2125472503248718134';
 
   static const authPolicy = '$authOrigin/esc-sso/api/v3/auth/policy';
@@ -1053,5 +1055,31 @@ class SchoolClient {
     } catch (_) {
       return const [];
     }
+  }
+
+  Future<GradeData> fetchGrades({String studentIdHint = ''}) async {
+    final studentId = await _resolveStudentId(studentIdHint);
+    if (studentId.isEmpty) {
+      throw SchoolException('无法识别当前账号学号。', code: 'student_missing');
+    }
+
+    final gradesUrl = '$schoolGrades?xh=$studentId';
+    final response = await _request(
+      'GET',
+      Uri.parse(gradesUrl),
+      headers: {
+        ..._gmisHeaders(schoolHome),
+        'Connection': 'close',
+      },
+    );
+    if (_isExpiredResponse(response)) {
+      throw SchoolException('学校登录状态已失效，请重新登录。',
+          code: 'session_expired');
+    }
+    if (response.statusCode >= 400) {
+      throw SchoolException('拉取成绩失败（HTTP ${response.statusCode}）。',
+          code: 'network_error');
+    }
+    return parseGradesHtml(response.body);
   }
 }

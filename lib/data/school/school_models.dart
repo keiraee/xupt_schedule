@@ -286,3 +286,86 @@ class WebformsState {
     return null;
   }
 }
+
+class GradeItem {
+  const GradeItem({
+    required this.course,
+    this.credits = '',
+    this.term = '',
+    this.score = '',
+    this.scoreType = '',
+    this.isDegree = false,
+    this.needsEvaluation = false,
+  });
+
+  final String course;
+  final String credits;
+  final String term;
+  final String score;
+  final String scoreType;
+  final bool isDegree;
+  final bool needsEvaluation;
+
+  double? get numericScore => double.tryParse(score.trim());
+  bool get isFailed {
+    final v = numericScore;
+    return v != null && v < 60;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'course': course,
+        'credits': credits,
+        'term': term,
+        'score': score,
+        'score_type': scoreType,
+        'is_degree': isDegree,
+        'needs_evaluation': needsEvaluation,
+      };
+
+  factory GradeItem.fromJson(Map<String, dynamic> json) => GradeItem(
+        course: json['course']?.toString() ?? '',
+        credits: json['credits']?.toString() ?? '',
+        term: json['term']?.toString() ?? '',
+        score: json['score']?.toString() ?? '',
+        scoreType: json['score_type']?.toString() ?? '',
+        isDegree: json['is_degree'] == true,
+        needsEvaluation: json['needs_evaluation'] == true,
+      );
+}
+
+class GradeSummary {
+  const GradeSummary({
+    this.degreeCredits = '0.0',
+    this.electiveCredits = '0.0',
+    this.earnedCredits = '0.0',
+    this.requiredCredits = '0.0',
+    this.weightedAvg = '0.00',
+    this.proposalStatus = '',
+    this.creditStatus = '',
+  });
+
+  final String degreeCredits;
+  final String electiveCredits;
+  final String earnedCredits;
+  final String requiredCredits;
+  final String weightedAvg;
+  final String proposalStatus;
+  final String creditStatus;
+
+  double get earnedValue => double.tryParse(earnedCredits.trim()) ?? 0.0;
+  double get requiredValue => double.tryParse(requiredCredits.trim()) ?? 0.0;
+  double get progress {
+    if (requiredValue <= 0) return 0.0;
+    return (earnedValue / requiredValue).clamp(0.0, 1.0);
+  }
+}
+
+class GradeData {
+  const GradeData({
+    this.summary = const GradeSummary(),
+    this.items = const [],
+  });
+
+  final GradeSummary summary;
+  final List<GradeItem> items;
+}
