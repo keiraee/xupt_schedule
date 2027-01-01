@@ -18,6 +18,7 @@ class GradesPage extends StatelessWidget {
           final gradeData = controller.data.value;
           final loading = controller.loading.value;
           final errorText = controller.error.value;
+          final expired = controller.sessionExpired.value;
           final filter = controller.filter.value;
           final items = controller.filteredItems;
 
@@ -51,7 +52,7 @@ class GradesPage extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (errorText.isNotEmpty) ...[
+                    if (errorText.isNotEmpty && !expired) ...[
                       const SizedBox(height: 6),
                       Align(
                         alignment: Alignment.centerLeft,
@@ -83,7 +84,9 @@ class GradesPage extends StatelessWidget {
                             onChanged: (v) => controller.filter.value = v,
                           ),
                           const SizedBox(height: 12),
-                          if (items.isEmpty)
+                          if (expired && gradeData == null)
+                            _ExpiredCard(onLogin: controller.goLogin)
+                          else if (items.isEmpty)
                             _EmptyGrades(
                               filtered: filter != 0 &&
                                   (gradeData?.items.isNotEmpty ?? false),
@@ -449,6 +452,53 @@ class _GradeCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ExpiredCard extends StatelessWidget {
+  const _ExpiredCard({required this.onLogin});
+
+  final VoidCallback onLogin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.lock_clock_outlined,
+            size: 38,
+            color: AppTheme.muted,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            '学校登录状态已失效',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '重新登录后即可拉取成绩，不影响离线查看课表',
+            style: TextStyle(fontSize: 12, color: AppTheme.muted),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: onLogin,
+            child: const Text('去登录'),
+          ),
+        ],
       ),
     );
   }

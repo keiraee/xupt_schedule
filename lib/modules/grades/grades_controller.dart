@@ -13,6 +13,7 @@ class GradesController extends GetxController {
   final data = Rxn<GradeData>();
   final loading = false.obs;
   final error = ''.obs;
+  final sessionExpired = false.obs;
   /// 0 = 全部, 1 = 学位课, 2 = 选修课
   final filter = 0.obs;
 
@@ -32,7 +33,7 @@ class GradesController extends GetxController {
         return;
       }
     } catch (_) {}
-    await refreshGrades();
+    await refreshGrades(redirectOnExpired: false);
   }
 
   List<GradeItem> get filteredItems {
@@ -48,10 +49,11 @@ class GradesController extends GetxController {
     return list;
   }
 
-  Future<void> refreshGrades() async {
+  Future<void> refreshGrades({bool redirectOnExpired = true}) async {
     if (loading.value) return;
     loading.value = true;
     error.value = '';
+    sessionExpired.value = false;
     try {
       final client = session.requireClient();
       final parsed = await client.fetchGrades(
@@ -63,13 +65,21 @@ class GradesController extends GetxController {
     } on SchoolException catch (err) {
       error.value = err.message;
       if (err.isSessionExpired) {
-        await session.invalidate();
-        Get.offAllNamed(LoginPage.routeName);
+        sessionExpired.value = true;
+        if (redirectOnExpired) {
+          await session.invalidate();
+          Get.offAllNamed(LoginPage.routeName);
+        }
       }
     } catch (err) {
       error.value = '$err';
     } finally {
       loading.value = false;
     }
+  }
+
+  Future<void> goLogin() async {
+    await session.invalidate();
+    Get.offAllNamed(LoginPage.routeName);
   }
 }
