@@ -41,4 +41,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('更新说明'), findsNothing);
   });
+
+  testWidgets('session expired dialog respects cancel and relogin',
+      (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              ctx = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+
+    var reloginCount = 0;
+    final cancelFuture = showSessionExpiredDialog(
+      ctx,
+      onRelogin: () async => reloginCount += 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('登录状态已失效'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    await cancelFuture;
+    expect(reloginCount, 0);
+
+    final reloginFuture = showSessionExpiredDialog(
+      ctx,
+      onRelogin: () async => reloginCount += 1,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('重新登录'));
+    await tester.pumpAndSettle();
+    await reloginFuture;
+    expect(reloginCount, 1);
+  });
+
+  testWidgets('fetch failed dialog triggers retry only on confirm',
+      (tester) async {
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              ctx = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+
+    var retries = 0;
+    final f = showFetchFailedDialog(
+      ctx,
+      message: '网络连接超时',
+      onRetry: () => retries += 1,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('拉取数据失败'), findsOneWidget);
+    await tester.tap(find.text('重试'));
+    await tester.pumpAndSettle();
+    await f;
+    expect(retries, 1);
+  });
 }

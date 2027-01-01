@@ -2,6 +2,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/startup_dialogs.dart';
 import '../../core/constants.dart';
 import '../../core/schedule_utils.dart';
 import '../../data/school/schedule_db.dart';
@@ -222,7 +223,7 @@ class ScheduleController extends GetxController {
     return list;
   }
 
-  Future<void> sync([String? nextTerm]) async {
+  Future<bool> sync([String? nextTerm]) async {
     final term = nextTerm ?? termCode.value;
     loading.value = true;
     status.value = '正在同步课表…';
@@ -243,13 +244,34 @@ class ScheduleController extends GetxController {
       await _db.saveSchedule(parsed);
       await session.persistCookies();
       status.value = '已更新 · ${parsed.events.length} 条课程安排（已写入本地库）';
+      return true;
     } on SchoolException catch (err) {
       status.value = err.message;
-      isError.value = true;
-      if (err.isSessionExpired) await _forceLogout(clearCookies: true);
+      isError.value = data.value == null;
+      if (err.isSessionExpired) {
+        await showSessionExpiredDialog(
+          Get.context,
+          onRelogin: () => _forceLogout(clearCookies: true),
+        );
+      } else if (data.value != null) {
+        await showFetchFailedDialog(
+          Get.context,
+          message: err.message,
+          onRetry: () => sync(nextTerm),
+        );
+      }
+      return false;
     } catch (err) {
       status.value = '$err';
-      isError.value = true;
+      isError.value = data.value == null;
+      if (data.value != null) {
+        await showFetchFailedDialog(
+          Get.context,
+          message: '$err',
+          onRetry: () => sync(nextTerm),
+        );
+      }
+      return false;
     } finally {
       loading.value = false;
     }
@@ -263,8 +285,8 @@ class ScheduleController extends GetxController {
   Future<void> changeTerm(String code) async {
     final previous = termCode.value;
     termCode.value = code;
-    await sync(code);
-    if (isError.value) termCode.value = previous;
+    final ok = await sync(code);
+    if (!ok) termCode.value = previous;
   }
 
   Future<void> logout() async {

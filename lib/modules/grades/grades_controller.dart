@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import '../../app/startup_dialogs.dart';
 import '../../data/school/schedule_db.dart';
 import '../../data/school/school_client.dart';
 import '../auth/auth_controller.dart';
@@ -33,7 +34,7 @@ class GradesController extends GetxController {
         return;
       }
     } catch (_) {}
-    await refreshGrades(redirectOnExpired: false);
+    await refreshGrades(promptOnError: false);
   }
 
   List<GradeItem> get filteredItems {
@@ -49,7 +50,7 @@ class GradesController extends GetxController {
     return list;
   }
 
-  Future<void> refreshGrades({bool redirectOnExpired = true}) async {
+  Future<void> refreshGrades({bool promptOnError = true}) async {
     if (loading.value) return;
     loading.value = true;
     error.value = '';
@@ -63,16 +64,34 @@ class GradesController extends GetxController {
       await _db.saveGrades(parsed);
       await session.persistCookies();
     } on SchoolException catch (err) {
-      error.value = err.message;
       if (err.isSessionExpired) {
         sessionExpired.value = true;
-        if (redirectOnExpired) {
-          await session.invalidate();
-          Get.offAllNamed(LoginPage.routeName);
+        error.value = err.message;
+        if (promptOnError) {
+          await showSessionExpiredDialog(
+            Get.context,
+            onRelogin: goLogin,
+          );
+        }
+      } else {
+        error.value = data.value == null ? err.message : '';
+        if (promptOnError) {
+          await showFetchFailedDialog(
+            Get.context,
+            message: err.message,
+            onRetry: () => refreshGrades(promptOnError: true),
+          );
         }
       }
     } catch (err) {
-      error.value = '$err';
+      error.value = data.value == null ? '$err' : '';
+      if (promptOnError) {
+        await showFetchFailedDialog(
+          Get.context,
+          message: '$err',
+          onRetry: () => refreshGrades(promptOnError: true),
+        );
+      }
     } finally {
       loading.value = false;
     }

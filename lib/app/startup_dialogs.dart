@@ -7,6 +7,112 @@ import '../core/constants.dart';
 import '../modules/about/update_service.dart';
 import 'theme.dart';
 
+bool _sessionExpiredDialogOpen = false;
+bool _fetchFailedDialogOpen = false;
+
+/// 会话失效弹窗：保留本地缓存，由用户决定是否重新登录。
+Future<void> showSessionExpiredDialog(
+  BuildContext? context, {
+  required Future<void> Function() onRelogin,
+}) async {
+  if (context == null || !context.mounted || _sessionExpiredDialogOpen) return;
+  _sessionExpiredDialogOpen = true;
+  try {
+    final relogin = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text(
+            '登录状态已失效',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          content: const Text(
+            '暂无法从学校获取最新数据。\n\n如果课表、考场或成绩可能有变动，请点击「重新登录」同步最新信息；如果近期没有变动，点击「取消」即可继续使用本地数据。',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppTheme.ink,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('重新登录'),
+            ),
+          ],
+        );
+      },
+    );
+    if (relogin == true) {
+      await onRelogin();
+    }
+  } finally {
+    _sessionExpiredDialogOpen = false;
+  }
+}
+
+/// 网络或服务端异常弹窗：不误导用户重登，提供取消或重试。
+Future<void> showFetchFailedDialog(
+  BuildContext? context, {
+  required String message,
+  required VoidCallback onRetry,
+}) async {
+  if (context == null || !context.mounted || _fetchFailedDialogOpen) return;
+  _fetchFailedDialogOpen = true;
+  try {
+    final retry = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text(
+            '拉取数据失败',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          content: Text(
+            '$message\n\n本地缓存仍可正常查看。',
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppTheme.ink,
+              height: 1.5,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('重试'),
+            ),
+          ],
+        );
+      },
+    );
+    if (retry == true) {
+      onRetry();
+    }
+  } finally {
+    _fetchFailedDialogOpen = false;
+  }
+}
+
 /// 更新到新版本后首次进入弹出更新说明（新功能置顶，Bug 修复在后），每个版本仅弹一次。
 Future<void> showChangelogIfNeeded(BuildContext? context) async {
   if (context == null || !context.mounted) return;
