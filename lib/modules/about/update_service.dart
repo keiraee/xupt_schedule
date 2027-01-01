@@ -75,6 +75,11 @@ class UpdateCancelToken {
 
 class UpdateService {
   static const _channel = MethodChannel('edu.xupt.xupt_schedule_app/updater');
+  static const _mockUpdate = bool.fromEnvironment('MOCK_UPDATE');
+  static const _mockUpdateUrl = String.fromEnvironment(
+    'MOCK_UPDATE_URL',
+    defaultValue: 'http://127.0.0.1:8765/xupt_schedule_9.9.9-arm64-v8a.apk',
+  );
 
   /// 解析 GitHub Release 正文为「新功能 / Bug 修复 / 其他」列表。
   static ParsedReleaseNotes parseReleaseNotes(String raw) {
@@ -180,6 +185,22 @@ class UpdateService {
   }
 
   Future<UpdateResult> check() async {
+    if (_mockUpdate) {
+      return const UpdateResult(
+        hasUpdate: true,
+        latestVersion: '9.9.9',
+        downloadUrl: _mockUpdateUrl,
+        apkSize: 0,
+        notes: '''### 新功能
+- 支持应用内实时下载进度与取消
+- 支持按设备架构自动匹配安装包
+- 支持勾选「今日不再提示」
+
+### Bug 修复
+- 修复更新弹窗需要跳浏览器下载的问题
+- 修复弹窗主按钮竖排与转圈未停止''',
+      );
+    }
     try {
       final client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 10);
