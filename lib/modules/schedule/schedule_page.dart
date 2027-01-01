@@ -34,7 +34,6 @@ class SchedulePage extends StatelessWidget {
           final weekendEvents = controller.weekendEvents;
           final weekendExams = controller.weekendExams;
           final weekExamCount = controller.weekExamCount;
-          final loading = controller.loading.value;
           final canPrev = controller.canGoPrevWeek;
           final canNext = controller.canGoNextWeek;
           // 显式触发周/周末/数据变更监听
@@ -78,7 +77,6 @@ class SchedulePage extends StatelessWidget {
                       weekExamCount: weekExamCount,
                       weekOptions: weekOptions,
                       maxWeek: maxWeek,
-                      loading: loading,
                       canPrev: canPrev,
                       canNext: canNext,
                       onPrev: prevWeek,
@@ -88,7 +86,6 @@ class SchedulePage extends StatelessWidget {
                         controller.jumpToWeek(w);
                       },
                       onToday: backToday,
-                      onRefresh: controller.refreshSchedule,
                     ),
                     if (error && statusText.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -189,14 +186,12 @@ class _WeekNav extends StatelessWidget {
     required this.weekExamCount,
     required this.weekOptions,
     required this.maxWeek,
-    required this.loading,
     required this.canPrev,
     required this.canNext,
     required this.onPrev,
     required this.onNext,
     required this.onJump,
     required this.onToday,
-    required this.onRefresh,
   });
 
   final String weekHeading;
@@ -205,14 +200,12 @@ class _WeekNav extends StatelessWidget {
   final int weekExamCount;
   final List<Map<String, String>> weekOptions;
   final int maxWeek;
-  final bool loading;
   final bool canPrev;
   final bool canNext;
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final ValueChanged<int> onJump;
   final VoidCallback onToday;
-  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -328,54 +321,7 @@ class _WeekNav extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         GhostButton(label: '今天', onTap: onToday),
-        const SizedBox(width: 6),
-        _RefreshButton(loading: loading, onTap: onRefresh),
       ],
-    );
-  }
-}
-
-class _RefreshButton extends StatelessWidget {
-  const _RefreshButton({required this.loading, required this.onTap});
-
-  final bool loading;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: loading ? null : onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Tooltip(
-          message: '刷新课表',
-          child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: AppTheme.lineStrong),
-            ),
-            child: loading
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppTheme.ink,
-                    ),
-                  )
-                : const Icon(
-                    Icons.refresh,
-                    size: 18,
-                    color: AppTheme.ink,
-                  ),
-          ),
-        ),
-      ),
     );
   }
 }
