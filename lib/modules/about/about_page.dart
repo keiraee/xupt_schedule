@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -207,7 +208,10 @@ class _AboutPageState extends State<AboutPage> {
             ),
             Switch(
               value: enabled,
-              onChanged: (v) => controller.setShowWeekend(v),
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                controller.setShowWeekend(v);
+              },
             ),
           ],
         ),

@@ -34,6 +34,12 @@ class AppTheme {
 
   // 全局字体：霞鹜文楷（GB2312 全量 6,763 字 + 项目字符 + 常用标点子集）
   static const fontFamily = 'LXGWWenKai';
+  static const fontFamilyFallback = <String>[
+    'MiSans',
+    'Noto Sans CJK SC',
+    'Roboto',
+    'sans-serif',
+  ];
 
   static ThemeData light() {
     final base = ThemeData(
@@ -52,6 +58,7 @@ class AppTheme {
         bodyColor: ink,
         displayColor: ink,
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,

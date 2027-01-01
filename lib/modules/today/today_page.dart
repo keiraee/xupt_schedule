@@ -174,6 +174,7 @@ class _DateHeader extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                   color: AppTheme.ink,
                   height: 1,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
               const SizedBox(height: 2),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../about/about_page.dart';
 import '../grades/grades_page.dart';
@@ -17,24 +18,30 @@ class ShellPage extends StatefulWidget {
 class _ShellPageState extends State<ShellPage> {
   int _index = 0;
 
-  void _goSchedule() => setState(() => _index = 1);
+  void _goSchedule() {
+    HapticFeedback.selectionClick();
+    setState(() => _index = 1);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: _index == 0
-            ? TodayPage(key: const ValueKey(0), onGoSchedule: _goSchedule)
-            : _index == 1
-                ? const SchedulePage(key: ValueKey(1))
-                : _index == 2
-                    ? const GradesPage(key: ValueKey(2))
-                    : const AboutPage(key: ValueKey(3)),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          TodayPage(onGoSchedule: _goSchedule),
+          const SchedulePage(),
+          const GradesPage(),
+          const AboutPage(),
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) {
+          if (i == _index) return;
+          HapticFeedback.selectionClick();
+          setState(() => _index = i);
+        },
         backgroundColor: Colors.white,
         indicatorColor: const Color(0x0A26251E),
         height: 62,
