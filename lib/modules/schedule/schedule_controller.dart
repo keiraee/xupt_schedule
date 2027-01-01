@@ -22,6 +22,7 @@ class ScheduleController extends GetxController {
   final isError = false.obs;
   final termCode = ''.obs;
   final loading = false.obs;
+  final lastSyncedAt = Rxn<DateTime>();
   /// null 表示跟随自动检测（课表含周末课则默认开启），true/false 表示用户手动设置。
   final weekendPref = RxnBool();
 
@@ -41,10 +42,12 @@ class ScheduleController extends GetxController {
 
     try {
       final cached = await _db.loadSchedule();
+      final savedAt = await _db.loadSavedAt();
       final force = await _db.consumeForceRefresh();
 
       if (cached != null && !force) {
         data.value = cached;
+        lastSyncedAt.value = savedAt;
         if (cached.studentId.isNotEmpty) {
           session.studentId.value = cached.studentId;
         }
@@ -151,16 +154,59 @@ class ScheduleController extends GetxController {
     return '${formatShortDate(monday)} — ${formatShortDate(addDays(monday, visibleDayCount - 1))}';
   }
 
-  void goPrevWeek() {
+  bool get canGoPrevWeek {
+    final w = week;
+    if (w == null) return true;
+    return w > 1;
+  }
+
+  bool get canGoNextWeek {
+    final w = week;
+    if (w == null) return true;
+    return w < maxWeek;
+  }
+
+  bool goPrevWeek() {
+    if (!canGoPrevWeek) return false;
     final nextMonday = addDays(monday, -7);
     selectedMonday.value = nextMonday;
     selectedDate.value = nextMonday;
+    return true;
   }
 
-  void goNextWeek() {
+  bool goNextWeek() {
+    if (!canGoNextWeek) return false;
     final nextMonday = addDays(monday, 7);
     selectedMonday.value = nextMonday;
     selectedDate.value = nextMonday;
+    return true;
+  }
+
+  /// 获取从指定日期起（不含当天）最近一场即将到来的考试。
+  ExamItem? nextUpcomingExam(DateTime fromDay) {
+    final today = startOfDay(fromDay);
+    ExamItem? best;
+    DateTime? bestDate;
+    for (final exam in data.value?.exams ?? const <ExamItem>[]) {
+      final dt = exam.dateTime;
+      if (dt == null) continue;
+      final examDay = startOfDay(dt);
+      if (!examDay.isAfter(today)) continue;
+      if (bestDate == null ||
+          examDay.isBefore(bestDate) ||
+          (sameDate(examDay, bestDate) &&
+              exam.time.compareTo(best!.time) < 0)) {
+        best = exam;
+        bestDate = examDay;
+      }
+    }
+    return best;
+  }
+
+  void jumpToDate(DateTime date) {
+    final targetMonday = startOfWeek(date);
+    selectedMonday.value = targetMonday;
+    selectedDate.value = startOfDay(date);
   }
 
   void backToToday() {
@@ -244,6 +290,7 @@ class ScheduleController extends GetxController {
         session.studentName.value = parsed.studentName;
       }
       await _db.saveSchedule(parsed);
+      lastSyncedAt.value = DateTime.now();
       await session.persistCookies();
       status.value = '已更新 · ${parsed.events.length} 条课程安排（已写入本地库）';
       return true;

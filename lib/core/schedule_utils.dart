@@ -199,3 +199,52 @@ PeriodRange periodRangeForClockTime(String time) {
     endKey: AppConstants.periods[last],
   );
 }
+
+/// 解析「HH:mm-HH:mm」为一天中的分钟区间（start, end）。
+({int start, int end})? parseClockRange(String time) {
+  final parts = time
+      .split(RegExp(r'[-–—~]'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+  if (parts.length < 2) return null;
+  final start = _parseMinutes(parts.first);
+  final end = _parseMinutes(parts.last);
+  if (start == null || end == null || end <= start) return null;
+  return (start: start, end: end);
+}
+
+/// 解析课程节次对应的钟点分钟区间（start, end）。
+({int start, int end})? periodClockRange(String period) {
+  final range = periodRange(period);
+  final firstSlot = AppConstants.defaultTimes[range.startKey] ?? '';
+  final lastSlot = AppConstants.defaultTimes[range.endKey] ?? '';
+  final start = _parseMinutes(firstSlot.split('-').first);
+  final end = _parseMinutes(lastSlot.split('-').last);
+  if (start == null || end == null || end <= start) return null;
+  return (start: start, end: end);
+}
+
+/// 根据当前时间返回课表节次索引（0..12），支持节内线性插值与课间位置。
+/// 返回 null 表示当前时间不在 08:00–21:40 课表范围内。
+double? currentPeriodPosition(DateTime now) {
+  final mins = now.hour * 60 + now.minute;
+  int? firstStart;
+  int? lastEnd;
+  for (var i = 0; i < AppConstants.periods.length; i++) {
+    final slot = AppConstants.defaultTimes[AppConstants.periods[i]] ?? '';
+    final range = parseClockRange(slot);
+    if (range == null) continue;
+    firstStart ??= range.start;
+    lastEnd = range.end;
+    if (mins < range.start) {
+      return i == 0 ? null : i.toDouble();
+    }
+    if (mins <= range.end) {
+      final frac = (mins - range.start) / (range.end - range.start);
+      return i + frac;
+    }
+  }
+  if (firstStart != null && lastEnd != null && mins > lastEnd) return null;
+  return null;
+}

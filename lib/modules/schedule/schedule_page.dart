@@ -35,18 +35,22 @@ class SchedulePage extends StatelessWidget {
           final weekendExams = controller.weekendExams;
           final weekExamCount = controller.weekExamCount;
           final loading = controller.loading.value;
+          final canPrev = controller.canGoPrevWeek;
+          final canNext = controller.canGoNextWeek;
           // 显式触发周/周末/数据变更监听
           controller.selectedMonday.value;
           controller.weekendPref.value;
 
           void prevWeek() {
-            HapticFeedback.selectionClick();
-            controller.goPrevWeek();
+            if (controller.goPrevWeek()) {
+              HapticFeedback.selectionClick();
+            }
           }
 
           void nextWeek() {
-            HapticFeedback.selectionClick();
-            controller.goNextWeek();
+            if (controller.goNextWeek()) {
+              HapticFeedback.selectionClick();
+            }
           }
 
           void backToday() {
@@ -75,6 +79,8 @@ class SchedulePage extends StatelessWidget {
                       weekOptions: weekOptions,
                       maxWeek: maxWeek,
                       loading: loading,
+                      canPrev: canPrev,
+                      canNext: canNext,
                       onPrev: prevWeek,
                       onNext: nextWeek,
                       onJump: (w) {
@@ -126,35 +132,40 @@ class SchedulePage extends StatelessWidget {
                             const vPadBottom = 6.0;
                             final fitHeight =
                                 constraints.maxHeight - vPadTop - vPadBottom;
-                            return ListView(
-                              padding: EdgeInsets.fromLTRB(
-                                showWeekend ? 6 : 10,
-                                vPadTop,
-                                showWeekend ? 6 : 10,
-                                vPadBottom,
-                              ),
-                              children: [
-                                WeekTimetable(
-                                  dates: dayDates,
-                                  eventsForDate: controller.eventsForDate,
-                                  examsForDate: controller.examsForDate,
-                                  fitHeight: fitHeight,
+                            return RefreshIndicator(
+                              color: AppTheme.ink,
+                              onRefresh: controller.refreshSchedule,
+                              child: ListView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: EdgeInsets.fromLTRB(
+                                  showWeekend ? 6 : 10,
+                                  vPadTop,
+                                  showWeekend ? 6 : 10,
+                                  vPadBottom,
                                 ),
-                                if (!showWeekend &&
-                                    (weekendEvents.isNotEmpty ||
-                                        weekendExams.isNotEmpty)) ...[
-                                  const SizedBox(height: 12),
-                                  WeekendList(
-                                    events: weekendEvents,
-                                    exams: weekendExams,
+                                children: [
+                                  WeekTimetable(
+                                    dates: dayDates,
+                                    eventsForDate: controller.eventsForDate,
+                                    examsForDate: controller.examsForDate,
+                                    fitHeight: fitHeight,
                                   ),
+                                  if (!showWeekend &&
+                                      (weekendEvents.isNotEmpty ||
+                                          weekendExams.isNotEmpty)) ...[
+                                    const SizedBox(height: 12),
+                                    WeekendList(
+                                      events: weekendEvents,
+                                      exams: weekendExams,
+                                    ),
+                                  ],
+                                  if (scheduleData.unscheduled.isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    UnscheduledList(
+                                        items: scheduleData.unscheduled),
+                                  ],
                                 ],
-                                if (scheduleData.unscheduled.isNotEmpty) ...[
-                                  const SizedBox(height: 12),
-                                  UnscheduledList(
-                                      items: scheduleData.unscheduled),
-                                ],
-                              ],
+                              ),
                             );
                           },
                         ),
@@ -179,6 +190,8 @@ class _WeekNav extends StatelessWidget {
     required this.weekOptions,
     required this.maxWeek,
     required this.loading,
+    required this.canPrev,
+    required this.canNext,
     required this.onPrev,
     required this.onNext,
     required this.onJump,
@@ -193,6 +206,8 @@ class _WeekNav extends StatelessWidget {
   final List<Map<String, String>> weekOptions;
   final int maxWeek;
   final bool loading;
+  final bool canPrev;
+  final bool canNext;
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final ValueChanged<int> onJump;
@@ -205,7 +220,7 @@ class _WeekNav extends StatelessWidget {
     return Row(
       children: [
         IconButton(
-          onPressed: onPrev,
+          onPressed: canPrev ? onPrev : null,
           tooltip: '上一周',
           icon: const Icon(Icons.chevron_left, size: 22),
           visualDensity: VisualDensity.compact,
@@ -304,7 +319,7 @@ class _WeekNav extends StatelessWidget {
           ),
         ),
         IconButton(
-          onPressed: onNext,
+          onPressed: canNext ? onNext : null,
           tooltip: '下一周',
           icon: const Icon(Icons.chevron_right, size: 22),
           visualDensity: VisualDensity.compact,

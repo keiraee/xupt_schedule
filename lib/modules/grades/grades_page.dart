@@ -72,28 +72,34 @@ class GradesPage extends StatelessWidget {
               Expanded(
                 child: gradeData == null && loading
                     ? const Center(child: CircularProgressIndicator())
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                        children: [
-                          _SummaryCard(
-                            summary: gradeData?.summary ?? const GradeSummary(),
-                          ),
-                          const SizedBox(height: 12),
-                          _FilterBar(
-                            selected: filter,
-                            onChanged: (v) => controller.filter.value = v,
-                          ),
-                          const SizedBox(height: 12),
-                          if (expired && gradeData == null)
-                            _ExpiredCard(onLogin: controller.goLogin)
-                          else if (items.isEmpty)
-                            _EmptyGrades(
-                              filtered: filter != 0 &&
-                                  (gradeData?.items.isNotEmpty ?? false),
-                            )
-                          else
-                            for (final item in items) _GradeCard(item: item),
-                        ],
+                    : RefreshIndicator(
+                        color: AppTheme.ink,
+                        onRefresh: controller.refreshGrades,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                          children: [
+                            _SummaryCard(
+                              summary:
+                                  gradeData?.summary ?? const GradeSummary(),
+                            ),
+                            const SizedBox(height: 12),
+                            _FilterBar(
+                              selected: filter,
+                              onChanged: (v) => controller.filter.value = v,
+                            ),
+                            const SizedBox(height: 12),
+                            if (expired && gradeData == null)
+                              _ExpiredCard(onLogin: controller.goLogin)
+                            else if (items.isEmpty)
+                              _EmptyGrades(
+                                filtered: filter != 0 &&
+                                    (gradeData?.items.isNotEmpty ?? false),
+                              )
+                            else
+                              for (final item in items) _GradeCard(item: item),
+                          ],
+                        ),
                       ),
               ),
             ],

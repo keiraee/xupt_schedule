@@ -47,4 +47,21 @@ void main() {
     expect(afternoon.endKey, '7');
     expect(afternoon.rowspan, 3);
   });
+
+  test('parseClockRange and periodClockRange return minute bounds', () {
+    expect(parseClockRange('10:30-12:30'), (start: 630, end: 750));
+    expect(parseClockRange('invalid'), isNull);
+    final p12 = periodClockRange('1-2');
+    expect(p12, (start: 480, end: 585)); // 08:00-09:45
+  });
+
+  test('currentPeriodPosition interpolates inside and outside schedule', () {
+    expect(currentPeriodPosition(DateTime(2027, 1, 2, 7, 30)), isNull);
+    expect(currentPeriodPosition(DateTime(2027, 1, 2, 22, 0)), isNull);
+    final midFirst = currentPeriodPosition(DateTime(2027, 1, 2, 8, 25));
+    expect(midFirst, isNotNull);
+    expect(midFirst!, closeTo(0.5, 0.01));
+    final duringBreak = currentPeriodPosition(DateTime(2027, 1, 2, 10, 0));
+    expect(duringBreak, 2.0);
+  });
 }
