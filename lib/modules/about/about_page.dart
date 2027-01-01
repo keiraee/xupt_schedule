@@ -74,6 +74,25 @@ class _AboutPageState extends State<AboutPage> {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11, color: AppTheme.faint),
             ),
+            Obx(() {
+              final synced = Get.find<ScheduleController>().lastSyncedAt.value;
+              if (synced == null) return const SizedBox.shrink();
+              String two(int n) => n.toString().padLeft(2, '0');
+              final text =
+                  '${synced.year}-${two(synced.month)}-${two(synced.day)} ${two(synced.hour)}:${two(synced.minute)}';
+              return Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  '上次同步：$text',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.faint,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              );
+            }),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,

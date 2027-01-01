@@ -195,6 +195,16 @@ class ScheduleDb {
     });
   }
 
+  /// 读取最近一次同步时间戳（毫秒）。
+  Future<DateTime?> loadSavedAt() async {
+    final db = await database;
+    final rows = await db.query('meta', columns: ['saved_at'], limit: 1);
+    if (rows.isEmpty) return null;
+    final ms = rows.first['saved_at'] as int? ?? 0;
+    if (ms <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
   Future<ScheduleData?> loadSchedule() async {
     final db = await database;
     final metaRows = await db.query('meta', limit: 1);
