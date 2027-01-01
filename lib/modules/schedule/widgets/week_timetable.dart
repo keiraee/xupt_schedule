@@ -5,6 +5,20 @@ import '../../../core/constants.dart';
 import '../../../core/schedule_utils.dart';
 import '../../../data/school/school_client.dart';
 
+/// 仅在紧凑网格卡片内移除尾部课程类型标签（如「（工程）」「（案例、校企）」），
+/// 保留「（上）」「（一）」「（A）」等分卷标识；详情弹窗仍显示完整名称。
+String compactCourseName(String raw) {
+  final cleaned = raw
+      .replaceFirst(
+        RegExp(
+          r'[（(](?:[^）)]{2,}|混合|工程|案例|实践|校企|在线|翻转|双语|慕课|通识)[）)]\s*$',
+        ),
+        '',
+      )
+      .trim();
+  return cleaned.isEmpty ? raw : cleaned;
+}
+
 /// 周课表（支持周一至周五与周一至周日两种模式；按可用高度等比例缩放以完整展示全部节次）。
 class WeekTimetable extends StatelessWidget {
   const WeekTimetable({
@@ -32,12 +46,14 @@ class WeekTimetable extends StatelessWidget {
         border: Border.all(color: AppTheme.line),
       ),
       clipBehavior: Clip.antiAlias,
-      child: _Grid(
-        dates: dates,
-        eventsForDate: eventsForDate,
-        examsForDate: examsForDate,
-        compact: compact,
-        fitHeight: fitHeight,
+      child: RepaintBoundary(
+        child: _Grid(
+          dates: dates,
+          eventsForDate: eventsForDate,
+          examsForDate: examsForDate,
+          compact: compact,
+          fitHeight: fitHeight,
+        ),
       ),
     );
   }
@@ -98,6 +114,17 @@ class _Grid extends StatelessWidget {
     final dayCount = dates.length;
     final rH = rowH;
     final s = scale;
+    // 按周一次性分桶，避免在表头与 LayoutBuilder 中重复过滤排序
+    final dailyEvents = List<List<ScheduleEvent>>.generate(
+      dayCount,
+      (d) => eventsForDate(dates[d]),
+      growable: false,
+    );
+    final dailyExams = List<List<ExamItem>>.generate(
+      dayCount,
+      (d) => examsForDate?.call(dates[d]) ?? const <ExamItem>[],
+      growable: false,
+    );
 
     final rows = <Widget>[
       SizedBox(
@@ -111,7 +138,7 @@ class _Grid extends StatelessWidget {
                   date: dates[i],
                   label: '周${AppConstants.weekdays[dates[i].weekday - 1]}',
                   isToday: sameDate(dates[i], today),
-                  hasExam: (examsForDate?.call(dates[i]) ?? const []).isNotEmpty,
+                  hasExam: dailyExams[i].isNotEmpty,
                   scale: s,
                 ),
               ),
@@ -161,7 +188,7 @@ class _Grid extends StatelessWidget {
         final cards = <Widget>[];
         final examCards = <Widget>[];
         for (var d = 0; d < dayCount; d++) {
-          final events = eventsForDate(dates[d]);
+          final events = dailyEvents[d];
           final groups = <int, List<ScheduleEvent>>{};
           for (final event in events) {
             final start = periodRange(event.period).start;
@@ -191,7 +218,7 @@ class _Grid extends StatelessWidget {
             }
           }
 
-          final exams = examsForDate?.call(dates[d]) ?? const <ExamItem>[];
+          final exams = dailyExams[d];
           final examGroups = <int, List<ExamItem>>{};
           for (final exam in exams) {
             final start = periodRangeForClockTime(exam.time).start;
@@ -317,6 +344,7 @@ class _DayHead extends StatelessWidget {
             style: TextStyle(
               fontSize: 9.5 * scale,
               color: isToday ? Colors.white70 : AppTheme.muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
               height: 1.1,
             ),
           ),
@@ -371,6 +399,7 @@ class _PeriodRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12 * scale,
                     fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     height: 1.1,
                   ),
                 ),
@@ -380,6 +409,7 @@ class _PeriodRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 8.5 * scale,
                       color: AppTheme.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       height: 1.1,
                     ),
                   ),
@@ -389,6 +419,7 @@ class _PeriodRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 8.5 * scale,
                       color: AppTheme.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       height: 1.1,
                     ),
                   ),
@@ -469,7 +500,7 @@ class _CourseCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  event.course,
+                  compactCourseName(event.course),
                   maxLines: lines,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -617,8 +648,8 @@ class _ExamCard extends StatelessWidget {
               ),
               SizedBox(height: 2 * scale),
               Text(
-                exam.course,
-                maxLines: tight ? 2 : 4,
+                compactCourseName(exam.course),
+                maxLines: tight ? 2 : 5,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 10.6 * scale,
@@ -629,15 +660,19 @@ class _ExamCard extends StatelessWidget {
               ),
               if (exam.time.isNotEmpty) ...[
                 SizedBox(height: 1.5 * scale),
-                Text(
-                  exam.time,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 9.2 * scale,
-                    fontWeight: FontWeight.w700,
-                    color: _accent,
-                    height: 1.15,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    exam.time,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 9.2 * scale,
+                      fontWeight: FontWeight.w700,
+                      color: _accent,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      height: 1.15,
+                    ),
                   ),
                 ),
               ],

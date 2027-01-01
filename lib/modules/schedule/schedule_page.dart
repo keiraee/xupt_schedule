@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../app/theme.dart';
@@ -34,17 +35,30 @@ class SchedulePage extends StatelessWidget {
           final weekendExams = controller.weekendExams;
           final weekExamCount = controller.weekExamCount;
           final loading = controller.loading.value;
-          // 触发依赖
-          controller.selectedDate.value;
+          // 显式触发周/周末/数据变更监听
           controller.selectedMonday.value;
           controller.weekendPref.value;
-          controller.data.value;
+
+          void prevWeek() {
+            HapticFeedback.selectionClick();
+            controller.goPrevWeek();
+          }
+
+          void nextWeek() {
+            HapticFeedback.selectionClick();
+            controller.goNextWeek();
+          }
+
+          void backToday() {
+            HapticFeedback.selectionClick();
+            controller.backToToday();
+          }
 
           return Column(
             children: [
-              // 周导航 + 状态
+              // 单行紧凑周导航（去掉重复的「第 N 周」标题，省出约 46dp 垂直空间）
               Container(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   border: Border(
@@ -61,21 +75,27 @@ class SchedulePage extends StatelessWidget {
                       weekOptions: weekOptions,
                       maxWeek: maxWeek,
                       loading: loading,
-                      onPrev: controller.goPrevWeek,
-                      onNext: controller.goNextWeek,
-                      onJump: controller.jumpToWeek,
-                      onToday: controller.backToToday,
+                      onPrev: prevWeek,
+                      onNext: nextWeek,
+                      onJump: (w) {
+                        HapticFeedback.selectionClick();
+                        controller.jumpToWeek(w);
+                      },
+                      onToday: backToday,
                       onRefresh: controller.refreshSchedule,
                     ),
                     if (error && statusText.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          statusText,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.danger,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            statusText,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppTheme.danger,
+                            ),
                           ),
                         ),
                       ),
@@ -83,50 +103,61 @@ class SchedulePage extends StatelessWidget {
                   ],
                 ),
               ),
-              // 课表主体
+              // 课表主体（支持左右滑动切周）
               Expanded(
                 child: scheduleData == null
                     ? _BodyPlaceholder(
                         error: error,
                         onReload: () => controller.sync(),
                       )
-                    : LayoutBuilder(
-                        builder: (context, constraints) {
-                          const vPadTop = 8.0;
-                          const vPadBottom = 8.0;
-                          final fitHeight =
-                              constraints.maxHeight - vPadTop - vPadBottom;
-                          return ListView(
-                            padding: EdgeInsets.fromLTRB(
-                              showWeekend ? 6 : 10,
-                              vPadTop,
-                              showWeekend ? 6 : 10,
-                              vPadBottom,
-                            ),
-                            children: [
-                              WeekTimetable(
-                                dates: dayDates,
-                                eventsForDate: controller.eventsForDate,
-                                examsForDate: controller.examsForDate,
-                                fitHeight: fitHeight,
-                              ),
-                              if (!showWeekend &&
-                                  (weekendEvents.isNotEmpty ||
-                                      weekendExams.isNotEmpty)) ...[
-                                const SizedBox(height: 12),
-                                WeekendList(
-                                  events: weekendEvents,
-                                  exams: weekendExams,
-                                ),
-                              ],
-                              if (scheduleData.unscheduled.isNotEmpty) ...[
-                                const SizedBox(height: 12),
-                                UnscheduledList(
-                                    items: scheduleData.unscheduled),
-                              ],
-                            ],
-                          );
+                    : GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onHorizontalDragEnd: (details) {
+                          final v = details.primaryVelocity ?? 0;
+                          if (v > 280) {
+                            prevWeek();
+                          } else if (v < -280) {
+                            nextWeek();
+                          }
                         },
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            const vPadTop = 6.0;
+                            const vPadBottom = 6.0;
+                            final fitHeight =
+                                constraints.maxHeight - vPadTop - vPadBottom;
+                            return ListView(
+                              padding: EdgeInsets.fromLTRB(
+                                showWeekend ? 6 : 10,
+                                vPadTop,
+                                showWeekend ? 6 : 10,
+                                vPadBottom,
+                              ),
+                              children: [
+                                WeekTimetable(
+                                  dates: dayDates,
+                                  eventsForDate: controller.eventsForDate,
+                                  examsForDate: controller.examsForDate,
+                                  fitHeight: fitHeight,
+                                ),
+                                if (!showWeekend &&
+                                    (weekendEvents.isNotEmpty ||
+                                        weekendExams.isNotEmpty)) ...[
+                                  const SizedBox(height: 12),
+                                  WeekendList(
+                                    events: weekendEvents,
+                                    exams: weekendExams,
+                                  ),
+                                ],
+                                if (scheduleData.unscheduled.isNotEmpty) ...[
+                                  const SizedBox(height: 12),
+                                  UnscheduledList(
+                                      items: scheduleData.unscheduled),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
                       ),
               ),
             ],
@@ -170,36 +201,75 @@ class _WeekNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final canJump = weekOptions.isNotEmpty;
+    return Row(
       children: [
-        // 左箭头 · 周标题 · 右箭头
-        Row(
-          children: [
-            IconButton(
-              onPressed: onPrev,
-              icon: const Icon(Icons.chevron_left, size: 22),
-              visualDensity: VisualDensity.compact,
-            ),
-            Expanded(
+        IconButton(
+          onPressed: onPrev,
+          tooltip: '上一周',
+          icon: const Icon(Icons.chevron_left, size: 22),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+        ),
+        Expanded(
+          child: InkWell(
+            onTap: !canJump
+                ? null
+                : () async {
+                    final current = week;
+                    final next = await showPaperOptions<int>(
+                      context: context,
+                      title: '跳到指定周',
+                      selected: current != null &&
+                              current >= 1 &&
+                              current <= maxWeek
+                          ? current
+                          : null,
+                      options: [
+                        for (final option in weekOptions)
+                          PaperOption(
+                            value: int.parse(option['value']!),
+                            label: option['label']!,
+                          ),
+                      ],
+                    );
+                    if (next != null) onJump(next);
+                  },
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        weekHeading,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                      Flexible(
+                        child: Text(
+                          weekHeading,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                            height: 1.15,
+                          ),
                         ),
                       ),
+                      if (canJump)
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 18,
+                          color: AppTheme.muted,
+                        ),
                       if (weekExamCount > 0) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
+                            horizontal: 5.5,
+                            vertical: 1,
                           ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFD92D20),
@@ -218,67 +288,33 @@ class _WeekNav extends StatelessWidget {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 1),
                   Text(
                     weekRangeLabel,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 10.5,
                       color: AppTheme.muted,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      height: 1.2,
                     ),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              onPressed: onNext,
-              icon: const Icon(Icons.chevron_right, size: 22),
-              visualDensity: VisualDensity.compact,
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 4),
-        // 跳周选择器 + 今天按钮
-        Row(
-          children: [
-            Expanded(
-              child: PaperSelect(
-                text: () {
-                  final current = week;
-                  return current != null && current >= 1
-                      ? '第 $current 周'
-                      : '跳周';
-                }(),
-                enabled: weekOptions.isNotEmpty,
-                onTap: weekOptions.isEmpty
-                    ? null
-                    : () async {
-                        final current = week;
-                        final next = await showPaperOptions<int>(
-                          context: context,
-                          title: '跳到指定周',
-                          selected: current != null &&
-                                  current >= 1 &&
-                                  current <= maxWeek
-                              ? current
-                              : null,
-                          options: [
-                            for (final option in weekOptions)
-                              PaperOption(
-                                value: int.parse(option['value']!),
-                                label: option['label']!,
-                              ),
-                          ],
-                        );
-                        if (next != null) onJump(next);
-                      },
-              ),
-            ),
-            const SizedBox(width: 6),
-            GhostButton(label: '今天', onTap: onToday),
-            const SizedBox(width: 6),
-            _RefreshButton(loading: loading, onTap: onRefresh),
-          ],
+        IconButton(
+          onPressed: onNext,
+          tooltip: '下一周',
+          icon: const Icon(Icons.chevron_right, size: 22),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
         ),
+        const SizedBox(width: 4),
+        GhostButton(label: '今天', onTap: onToday),
+        const SizedBox(width: 6),
+        _RefreshButton(loading: loading, onTap: onRefresh),
       ],
     );
   }

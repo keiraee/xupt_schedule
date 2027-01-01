@@ -86,9 +86,9 @@ void main() {
       expect(tester.takeException(), isNull);
 
       final tableSize = tester.getSize(find.byType(WeekTimetable));
-      // 验证周日课程存在
+      // 验证周日课程存在（网格内精简尾部课程类型括号）
       expect(find.text('周日'), findsOneWidget);
-      expect(find.text('AI全栈开发实验（实践、校企）'), findsOneWidget);
+      expect(find.text('AI全栈开发实验'), findsOneWidget);
       // 常规手机及以上应一屏完整容纳（表格高度 <= fitHeight）
       if (size.height >= 844) {
         expect(tableSize.height, lessThanOrEqualTo(fitHeight + 1.0));
@@ -145,5 +145,14 @@ void main() {
     expect(find.text('15:00-17:00'), findsOneWidget);
     expect(find.text('雁塔A602'), findsOneWidget);
     expect(find.text('雁塔B301'), findsOneWidget);
+  });
+
+  test('compactCourseName trims type tags while keeping part indicators', () {
+    expect(compactCourseName('工程优化方法及应用（工程）'), '工程优化方法及应用');
+    expect(compactCourseName('创新创业系列讲座（案例、校企）'), '创新创业系列讲座');
+    expect(compactCourseName('AI全栈开发实验（实践、校企）'), 'AI全栈开发实验');
+    expect(compactCourseName('工程伦理（混合）'), '工程伦理');
+    expect(compactCourseName('高等数学（上）'), '高等数学（上）');
+    expect(compactCourseName('大学英语（A）'), '大学英语（A）');
   });
 }
