@@ -228,6 +228,8 @@ class ScheduleController extends GetxController {
     loading.value = true;
     status.value = '正在同步课表…';
     isError.value = false;
+    SchoolException? schoolErr;
+    Object? unknownErr;
     try {
       final client = session.requireClient();
       final parsed = await client.fetchSchedule(
@@ -246,9 +248,19 @@ class ScheduleController extends GetxController {
       status.value = '已更新 · ${parsed.events.length} 条课程安排（已写入本地库）';
       return true;
     } on SchoolException catch (err) {
+      schoolErr = err;
       status.value = err.message;
       isError.value = data.value == null;
-      if (err.isSessionExpired) {
+    } catch (err) {
+      unknownErr = err;
+      status.value = '$err';
+      isError.value = data.value == null;
+    } finally {
+      loading.value = false;
+    }
+
+    if (schoolErr != null) {
+      if (schoolErr.isSessionExpired) {
         await showSessionExpiredDialog(
           Get.context,
           onRelogin: () => _forceLogout(clearCookies: true),
@@ -256,25 +268,21 @@ class ScheduleController extends GetxController {
       } else if (data.value != null) {
         await showFetchFailedDialog(
           Get.context,
-          message: err.message,
+          message: schoolErr.message,
           onRetry: () => sync(nextTerm),
         );
       }
       return false;
-    } catch (err) {
-      status.value = '$err';
-      isError.value = data.value == null;
-      if (data.value != null) {
-        await showFetchFailedDialog(
-          Get.context,
-          message: '$err',
-          onRetry: () => sync(nextTerm),
-        );
-      }
-      return false;
-    } finally {
-      loading.value = false;
     }
+
+    if (unknownErr != null && data.value != null) {
+      await showFetchFailedDialog(
+        Get.context,
+        message: '$unknownErr',
+        onRetry: () => sync(nextTerm),
+      );
+    }
+    return false;
   }
 
   Future<void> refreshSchedule() async {

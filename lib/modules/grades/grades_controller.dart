@@ -55,6 +55,8 @@ class GradesController extends GetxController {
     loading.value = true;
     error.value = '';
     sessionExpired.value = false;
+    SchoolException? schoolErr;
+    Object? unknownErr;
     try {
       final client = session.requireClient();
       final parsed = await client.fetchGrades(
@@ -63,37 +65,42 @@ class GradesController extends GetxController {
       data.value = parsed;
       await _db.saveGrades(parsed);
       await session.persistCookies();
+      return;
     } on SchoolException catch (err) {
+      schoolErr = err;
       if (err.isSessionExpired) {
         sessionExpired.value = true;
         error.value = err.message;
-        if (promptOnError) {
-          await showSessionExpiredDialog(
-            Get.context,
-            onRelogin: goLogin,
-          );
-        }
       } else {
         error.value = data.value == null ? err.message : '';
-        if (promptOnError) {
-          await showFetchFailedDialog(
-            Get.context,
-            message: err.message,
-            onRetry: () => refreshGrades(promptOnError: true),
-          );
-        }
       }
     } catch (err) {
+      unknownErr = err;
       error.value = data.value == null ? '$err' : '';
-      if (promptOnError) {
+    } finally {
+      loading.value = false;
+    }
+
+    if (!promptOnError) return;
+    if (schoolErr != null) {
+      if (schoolErr.isSessionExpired) {
+        await showSessionExpiredDialog(
+          Get.context,
+          onRelogin: goLogin,
+        );
+      } else {
         await showFetchFailedDialog(
           Get.context,
-          message: '$err',
+          message: schoolErr.message,
           onRetry: () => refreshGrades(promptOnError: true),
         );
       }
-    } finally {
-      loading.value = false;
+    } else if (unknownErr != null) {
+      await showFetchFailedDialog(
+        Get.context,
+        message: '$unknownErr',
+        onRetry: () => refreshGrades(promptOnError: true),
+      );
     }
   }
 
