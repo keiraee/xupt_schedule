@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
@@ -248,11 +250,20 @@ class _Grid extends StatelessWidget {
           }
         }
 
+        final todayIndex = dates.indexWhere((d) => sameDate(d, today));
+
         return Stack(
           children: [
             Column(mainAxisSize: MainAxisSize.min, children: rows),
             ...cards,
             ...examCards,
+            if (todayIndex >= 0)
+              _CurrentTimeLine(
+                left: periodW + todayIndex * dayW,
+                width: dayW,
+                rowH: rH,
+                periodTop: (idx) => _periodTop(idx, rH),
+              ),
           ],
         );
       },
@@ -755,6 +766,78 @@ class _ExamCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _CurrentTimeLine extends StatefulWidget {
+  const _CurrentTimeLine({
+    required this.left,
+    required this.width,
+    required this.rowH,
+    required this.periodTop,
+  });
+
+  final double left;
+  final double width;
+  final double rowH;
+  final double Function(int index) periodTop;
+
+  @override
+  State<_CurrentTimeLine> createState() => _CurrentTimeLineState();
+}
+
+class _CurrentTimeLineState extends State<_CurrentTimeLine> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = currentPeriodPosition(_now);
+    if (pos == null) return const SizedBox.shrink();
+    final idx = pos.floor().clamp(0, AppConstants.periods.length - 1);
+    final frac = (pos - idx).clamp(0.0, 1.0);
+    final top = widget.periodTop(idx) + frac * widget.rowH;
+
+    return Positioned(
+      left: widget.left - 3,
+      top: top - 3,
+      width: widget.width + 3,
+      height: 6,
+      child: IgnorePointer(
+        child: Row(
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: Color(0xFFD92D20),
+                shape: BoxShape.circle,
+              ),
+            ),
+            Expanded(
+              child: Container(
+                height: 1.5,
+                color: const Color(0xFFD92D20),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
