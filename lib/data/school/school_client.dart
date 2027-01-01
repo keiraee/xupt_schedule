@@ -82,6 +82,10 @@ class _CookieJar {
         item.domain.contains('xupt.edu.cn') && item.name == 'ASP.NET_SessionId');
   }
 
+  bool hasSsoCookie() {
+    return _items.any((item) => item.domain.contains('auth.xupt.edu.cn'));
+  }
+
   void clearGmis() {
     _items.removeWhere((item) => item.domain.contains('gmis.xupt.edu.cn'));
   }
@@ -885,9 +889,33 @@ class SchoolClient {
     return _finish(user);
   }
 
+  bool _isRenewing = false;
+
+  Future<bool> _tryRenewGmisSession(String accountNo) async {
+    if (_isRenewing || !_jar.hasSsoCookie()) return false;
+    _isRenewing = true;
+    try {
+      await _enterSchool(accountNo);
+      final check = await _request(
+        'GET',
+        Uri.parse(schoolHome),
+        headers: _gmisHeaders(),
+      );
+      if (_isExpiredResponse(check) || check.statusCode >= 400) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _isRenewing = false;
+    }
+  }
+
   Future<ScheduleData> fetchSchedule({
     String termCode = '',
     String studentIdHint = '',
+    bool allowRenew = true,
   }) async {
     final studentId = await _resolveStudentId(studentIdHint);
     if (studentId.isEmpty) {
@@ -921,6 +949,13 @@ class SchoolClient {
           },
         );
         if (_isExpiredResponse(response)) {
+          if (allowRenew && await _tryRenewGmisSession(studentId)) {
+            return fetchSchedule(
+              termCode: termCode,
+              studentIdHint: studentId,
+              allowRenew: false,
+            );
+          }
           throw SchoolException('学校登录状态已失效，请重新登录。',
               code: 'session_expired');
         }
@@ -1057,7 +1092,10 @@ class SchoolClient {
     }
   }
 
-  Future<GradeData> fetchGrades({String studentIdHint = ''}) async {
+  Future<GradeData> fetchGrades({
+    String studentIdHint = '',
+    bool allowRenew = true,
+  }) async {
     final studentId = await _resolveStudentId(studentIdHint);
     if (studentId.isEmpty) {
       throw SchoolException('无法识别当前账号学号。', code: 'student_missing');
@@ -1073,6 +1111,12 @@ class SchoolClient {
       },
     );
     if (_isExpiredResponse(response)) {
+      if (allowRenew && await _tryRenewGmisSession(studentId)) {
+        return fetchGrades(
+          studentIdHint: studentId,
+          allowRenew: false,
+        );
+      }
       throw SchoolException('学校登录状态已失效，请重新登录。',
           code: 'session_expired');
     }
