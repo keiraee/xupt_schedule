@@ -33,7 +33,7 @@ Future<void> showSessionExpiredDialog(
             ),
           ),
           content: const Text(
-            '暂无法从学校获取最新数据。\n\n如果课表、考场或成绩可能有变动，请点击「重新登录」同步最新信息；如果近期没有变动，点击「取消」即可继续使用本地数据。',
+            '暂无法从学校获取最新数据。\n\n如果课表、考场或成绩可能有变动，请点击「重新登录」同步最新信息；如果没有变动，点击「取消」即可继续查看本地数据。',
             style: TextStyle(
               fontSize: 14,
               color: AppTheme.ink,
@@ -46,6 +46,7 @@ Future<void> showSessionExpiredDialog(
               child: const Text('取消'),
             ),
             FilledButton(
+              style: AppTheme.dialogActionStyle,
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('重新登录'),
             ),
@@ -98,6 +99,7 @@ Future<void> showFetchFailedDialog(
               child: const Text('取消'),
             ),
             FilledButton(
+              style: AppTheme.dialogActionStyle,
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('重试'),
             ),
@@ -201,6 +203,7 @@ Future<void> showChangelogIfNeeded(BuildContext? context) async {
         ),
         actions: [
           FilledButton(
+            style: AppTheme.dialogActionStyle,
             onPressed: () async {
               await prefs.setString(
                 AppConstants.prefsLastSeenVersion,
@@ -278,6 +281,7 @@ Future<void> checkAndShowUpdateDialog(BuildContext? context) async {
             child: const Text('暂不'),
           ),
           FilledButton.icon(
+            style: AppTheme.dialogActionStyle,
             onPressed: () async {
               Navigator.of(dialogContext).pop();
               final uri = Uri.parse(url);

@@ -123,6 +123,7 @@ Future<void> showDisclaimerIfNeeded(BuildContext? context) async {
           ),
           actions: [
             FilledButton(
+              style: AppTheme.dialogActionStyle,
               onPressed: () async {
                 await prefs.setBool(AppConstants.prefsDisclaimerAcked, true);
                 if (dialogContext.mounted) {

@@ -18,6 +18,11 @@ class AppTheme {
   static const today = Color(0x0A26251E);
   static const courseBg = Color(0xFFFAFAFA);
 
+  static ButtonStyle get dialogActionStyle => FilledButton.styleFrom(
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+      );
+
   static const tagPlaceBg = Color(0xFFEEF2F6);
   static const tagPlace = Color(0xFF4D5B68);
   static const tagTeacherBg = Color(0xFFF3EFE8);

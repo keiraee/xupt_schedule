@@ -293,6 +293,7 @@ class _AboutPageState extends State<AboutPage> {
             child: const Text('取消'),
           ),
           FilledButton(
+            style: AppTheme.dialogActionStyle,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('退出'),
           ),
