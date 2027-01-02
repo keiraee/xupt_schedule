@@ -600,6 +600,7 @@ a { color: inherit; }
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
+  text-decoration: none;
   border-bottom: 1px dashed var(--line-strong);
   transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
 }

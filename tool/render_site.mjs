@@ -8,6 +8,16 @@ if (!out || !siteArg) {
 }
 const siteUrl = new URL(siteArg.replace(/\/*$/, '/')).href;
 const repoUrl = 'https://github.com/keiraee/xupt_schedule';
+const rawProxy = process.env.SITE_GH_PROXY ?? 'https://gh.keiraee.top/';
+const proxyPrefix = rawProxy.trim()
+  ? `${rawProxy.trim().replace(/\/+$/, '')}/`
+  : '';
+
+function withProxy(url) {
+  if (!proxyPrefix) return url;
+  if (!url.startsWith('https://github.com/')) return url;
+  return `${proxyPrefix}${url}`;
+}
 
 function escapeHtml(str) {
   return String(str)
@@ -109,11 +119,15 @@ function renderDownloadCards(release, latestTag) {
     .map((a) => ({ ...a, meta: abiMeta(a.name) }))
     .sort((a, b) => a.meta.order - b.meta.order)
     .map(({ name, size, digest, meta }) => {
-      const url = `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(name)}`;
+      const directUrl = `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(name)}`;
+      const downloadUrl = withProxy(directUrl);
       const sha = String(digest || '').replace(/^sha256:/i, '');
       const badge = meta.recommended ? '<span class="tag-rec">推荐</span>' : '';
       const shaHtml = sha
         ? `<button type="button" class="sha-link" data-copy="${escapeHtml(sha)}" title="复制 SHA256">SHA256</button>`
+        : '';
+      const directLink = proxyPrefix
+        ? `<a class="sha-link direct-link" href="${directUrl}" rel="noopener">直连</a>`
         : '';
       return `<li class="dl-row${meta.recommended ? ' is-rec' : ''}">
   <div class="dl-info">
@@ -121,10 +135,11 @@ function renderDownloadCards(release, latestTag) {
     <div class="dl-meta">
       <span class="keep">${escapeHtml(meta.desc)}</span>
       <span class="keep num">${escapeHtml(formatBytes(size))}</span>
+      ${directLink}
       ${shaHtml}
     </div>
   </div>
-  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${url}" rel="noopener">下载</a>
+  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${downloadUrl}" rel="noopener">下载</a>
 </li>`;
     })
     .join('\n');
@@ -195,7 +210,9 @@ const primaryAsset =
   (release?.assets || []).find((a) => String(a.name).toLowerCase().includes('arm64-v8a')) ||
   (release?.assets || []).find((a) => String(a.name).toLowerCase().endsWith('.apk'));
 const primaryDownloadUrl = primaryAsset
-  ? `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(primaryAsset.name)}`
+  ? withProxy(
+      `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(primaryAsset.name)}`,
+    )
   : `${repoUrl}/releases/latest`;
 
 const ldJson = JSON.stringify({
