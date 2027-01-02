@@ -284,8 +284,52 @@ class UpdateService {
     }
   }
 
-  /// 应用内流式下载 APK，支持取消与进度回调，返回最终落盘路径。
+  /// 为 GitHub Release APK 链接前置国内加速代理，避免重复包裹或影响本地调试地址。
+  static String applyDownloadProxy(
+    String rawUrl, {
+    String proxyPrefix = AppConstants.ghProxyPrefix,
+  }) {
+    final trimmed = proxyPrefix.trim();
+    if (trimmed.isEmpty) return rawUrl;
+    if (!rawUrl.startsWith('https://github.com/')) return rawUrl;
+    final prefix = trimmed.endsWith('/') ? trimmed : '$trimmed/';
+    return '$prefix$rawUrl';
+  }
+
+  /// 应用内流式下载 APK：优先走 gh-proxy 加速，异常时自动回退 GitHub 直连。
   Future<String> downloadApk({
+    required String url,
+    required String version,
+    int expectedSize = 0,
+    required void Function(int received, int total) onProgress,
+    UpdateCancelToken? cancelToken,
+  }) async {
+    final proxied = applyDownloadProxy(url);
+    final candidates = proxied != url ? <String>[proxied, url] : <String>[url];
+
+    Object? lastError;
+    for (final candidate in candidates) {
+      try {
+        return await _downloadFromUrl(
+          url: candidate,
+          version: version,
+          expectedSize: expectedSize,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+        );
+      } on UpdateCancelledException {
+        rethrow;
+      } catch (e) {
+        if (cancelToken?.isCancelled == true) {
+          throw const UpdateCancelledException();
+        }
+        lastError = e;
+      }
+    }
+    throw lastError!;
+  }
+
+  Future<String> _downloadFromUrl({
     required String url,
     required String version,
     int expectedSize = 0,

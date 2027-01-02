@@ -11,6 +11,7 @@ class AppConstants {
   static const repoUrl = 'https://github.com/$repoOwner/$repoName';
   static const releasesApi =
       'https://api.github.com/repos/$repoOwner/$repoName/releases/latest';
+  static const ghProxyPrefix = 'https://gh.keiraee.top/';
 
   static const prefsSessionCookie = 'school_cookies';
   static const prefsStudentId = 'student_id';

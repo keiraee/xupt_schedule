@@ -166,6 +166,23 @@ void main() {
     );
   });
 
+  test('applyDownloadProxy wraps GitHub URLs and skips non-GitHub URLs', () {
+    const raw =
+        'https://github.com/keiraee/xupt_schedule/releases/download/v1.3.0/app-arm64-v8a.apk';
+    expect(
+      UpdateService.applyDownloadProxy(raw),
+      'https://gh.keiraee.top/$raw',
+    );
+    expect(
+      UpdateService.applyDownloadProxy('http://127.0.0.1:8765/test.apk'),
+      'http://127.0.0.1:8765/test.apk',
+    );
+    expect(
+      UpdateService.applyDownloadProxy(raw, proxyPrefix: ''),
+      raw,
+    );
+  });
+
   testWidgets('update dialog persists skip-today and shows in-app progress',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
