@@ -1,40 +1,43 @@
 (() => {
+  'use strict';
+
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   const themeBtn = document.getElementById('theme-toggle');
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function currentRenderedScheme() {
+  function currentScheme() {
     const content = schemeMeta?.content || 'light dark';
     if (content === 'dark' || content === 'light') return content;
     return darkQuery.matches ? 'dark' : 'light';
   }
 
-  function applyStoredScheme(value) {
+  function applyScheme(value) {
     if (!schemeMeta) return;
     schemeMeta.content = value === 'light' || value === 'dark' ? value : 'light dark';
   }
 
   themeBtn?.addEventListener('click', () => {
-    const target = currentRenderedScheme() === 'dark' ? 'light' : 'dark';
+    const target = currentScheme() === 'dark' ? 'light' : 'dark';
     const system = darkQuery.matches ? 'dark' : 'light';
     try {
       if (target === system) {
         localStorage.removeItem('color-scheme');
-        applyStoredScheme('light dark');
+        applyScheme('light dark');
       } else {
         localStorage.setItem('color-scheme', target);
-        applyStoredScheme(target);
+        applyScheme(target);
       }
     } catch {
-      applyStoredScheme(target === system ? 'light dark' : target);
+      applyScheme(target === system ? 'light dark' : target);
     }
   });
 
   window.addEventListener('storage', (e) => {
-    if (e.key === 'color-scheme') applyStoredScheme(e.newValue);
+    if (e.key === 'color-scheme') applyScheme(e.newValue);
   });
 
-  // ── Toast ──
+  // ── Toast & SHA256 copy ──
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
   function showToast(msg) {
@@ -45,86 +48,149 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 1800);
   }
 
-  // ── Copy SHA256 ──
-  document.querySelectorAll('.sha-btn').forEach((btn) => {
+  document.querySelectorAll('.sha-link').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const sha = btn.getAttribute('data-copy') || '';
       if (!sha) return;
       try {
         await navigator.clipboard.writeText(sha);
-        showToast('已复制 SHA256 校验值');
+        showToast('已复制 SHA256');
       } catch {
-        showToast('复制失败，请手动复制');
+        showToast('复制失败');
       }
     });
   });
 
-  // ── Screenshot Showcase Tabs ──
-  const tabs = Array.from(document.querySelectorAll('.seg-btn'));
-  const previewImg = document.getElementById('preview-img');
-  const captionTitle = document.getElementById('preview-caption-title');
-  const captionDesc = document.getElementById('preview-caption-desc');
+  // ── Storyboard Step Control ──
+  const storySection = document.getElementById('story');
+  const slides = Array.from(document.querySelectorAll('.story-slide'));
+  const screens = Array.from(document.querySelectorAll('.story-device .screen'));
+  const dots = Array.from(document.querySelectorAll('.story-dot'));
+  let activeStep = 0;
 
-  function selectTab(btn) {
-    tabs.forEach((t) => {
-      const active = t === btn;
-      t.classList.toggle('is-active', active);
-      t.setAttribute('aria-selected', String(active));
+  function setStep(idx) {
+    const clamped = Math.max(0, Math.min(slides.length - 1, idx));
+    if (clamped === activeStep) return;
+    activeStep = clamped;
+    slides.forEach((el, i) => {
+      el.classList.toggle('is-on', i === clamped);
+      el.classList.toggle('is-past', i < clamped);
     });
-    const src = btn.dataset.src || '';
-    const title = btn.dataset.title || '';
-    const desc = btn.dataset.desc || '';
-    if (captionTitle) captionTitle.textContent = title;
-    if (captionDesc) captionDesc.textContent = desc;
-    if (previewImg && src && previewImg.getAttribute('src') !== src) {
-      previewImg.classList.add('is-swapping');
-      const next = new Image();
-      next.onload = () => {
-        previewImg.src = src;
-        previewImg.alt = title;
-        previewImg.classList.remove('is-swapping');
-      };
-      next.onerror = () => previewImg.classList.remove('is-swapping');
-      next.src = src;
-    }
+    screens.forEach((el, i) => {
+      el.classList.toggle('is-on', i === clamped);
+    });
+    dots.forEach((el, i) => {
+      const on = i === clamped;
+      el.classList.toggle('is-on', on);
+      el.setAttribute('aria-selected', String(on));
+    });
   }
 
-  tabs.forEach((btn) => {
-    btn.addEventListener('click', () => selectTab(btn));
-  });
-
-  // ── Changelog Search ──
-  const searchInput = document.getElementById('cl-search');
-  const statusEl = document.getElementById('cl-status');
-  const items = Array.from(document.querySelectorAll('.tl-item'));
-
-  function filterChangelog() {
-    const q = (searchInput?.value || '').trim().toLowerCase();
-    if (!q) {
-      items.forEach((el) => { el.hidden = false; });
-      if (statusEl) statusEl.textContent = '';
-      return;
-    }
-    let count = 0;
-    items.forEach((el) => {
-      const match = (el.dataset.search || '').includes(q);
-      el.hidden = !match;
-      if (match) count += 1;
-    });
-    if (statusEl) {
-      statusEl.textContent = count > 0 ? `找到 ${count} 个匹配版本` : '未找到匹配的更新记录';
-    }
-  }
-
-  searchInput?.addEventListener('input', filterChangelog);
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === '/' && document.activeElement !== searchInput && !e.ctrlKey && !e.metaKey) {
-      const tag = document.activeElement?.tagName;
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-        e.preventDefault();
-        searchInput?.focus();
+  const desktopQuery = window.matchMedia('(min-width: 861px)');
+  dots.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.step || 0);
+      if (desktopQuery.matches && storySection) {
+        const scrollable = storySection.offsetHeight - window.innerHeight;
+        const targetTop =
+          storySection.offsetTop + (idx / Math.max(1, slides.length - 1)) * scrollable * 0.96;
+        window.scrollTo({ top: targetTop, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
-    }
+      setStep(idx);
+    });
   });
+
+  // ── Changelog Accordion ──
+  document.querySelectorAll('.log-trigger').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.log-item');
+      if (!item) return;
+      const open = item.classList.toggle('is-open');
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  });
+
+  // ── Scroll Reveal ──
+  const reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !reduceMotion.matches) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-in');
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.14 },
+    );
+    reveals.forEach((el) => io.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add('is-in'));
+  }
+
+  // ── Scroll Choreography (Hero Parallax + Storyboard Scrub + Watermark Drift) ──
+  const nav = document.querySelector('.nav');
+  const heroDevice = document.getElementById('hero-device');
+  const storyDevice = document.getElementById('story-device');
+  const footWord = document.getElementById('foot-word');
+  const readBar = document.getElementById('read-bar');
+  const supportsScrollTimeline = CSS.supports?.('animation-timeline', 'scroll()');
+
+  let ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      const y = window.scrollY;
+      const vh = window.innerHeight;
+      const docMax = Math.max(1, document.documentElement.scrollHeight - vh);
+
+      nav?.classList.toggle('is-scrolled', y > 10);
+
+      if (readBar && !supportsScrollTimeline && !reduceMotion.matches) {
+        readBar.style.transform = `scaleX(${Math.min(1, Math.max(0, y / docMax))})`;
+      }
+
+      if (reduceMotion.matches) return;
+
+      // Hero phone glides & straightens smoothly on scroll
+      if (heroDevice && desktopQuery.matches) {
+        const p = Math.min(1, Math.max(0, y / Math.max(1, vh * 0.9)));
+        const rot = -2.5 + p * 2.5;
+        const ty = p * -34;
+        const sc = 1 - p * 0.035;
+        heroDevice.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      }
+
+      // Sticky storyboard advances smoothly with scroll
+      if (storySection && desktopQuery.matches) {
+        const rect = storySection.getBoundingClientRect();
+        const scrollable = Math.max(1, storySection.offsetHeight - vh);
+        const raw = -rect.top / scrollable;
+        const progress = Math.min(1, Math.max(0, raw));
+        const idx = Math.min(slides.length - 1, Math.floor(progress * slides.length));
+        setStep(idx);
+
+        if (storyDevice) {
+          const wave = Math.sin(progress * Math.PI * 2);
+          const ry = wave * 4;
+          const rx = Math.cos(progress * Math.PI * 2) * 1.5;
+          storyDevice.style.transform = `rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)`;
+        }
+      }
+
+      // Footer watermark subtle vertical drift
+      if (footWord) {
+        const distFromBottom = Math.max(0, docMax - y);
+        const t = Math.min(1, distFromBottom / vh);
+        footWord.style.transform = `translate3d(0, ${(t * 28).toFixed(1)}px, 0)`;
+      }
+    });
+  }
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  onScroll();
 })();

@@ -67,35 +67,31 @@ function abiMeta(name) {
   const lower = name.toLowerCase();
   if (lower.includes('arm64-v8a')) {
     return {
-      abi: 'arm64-v8a',
-      title: 'ARM64-v8a（推荐）',
-      desc: '绝大多数主流安卓手机与平板',
+      title: 'ARM64-v8a',
+      desc: '主流安卓手机与平板',
       recommended: true,
       order: 0,
     };
   }
   if (lower.includes('armeabi-v7a')) {
     return {
-      abi: 'armeabi-v7a',
-      title: 'ARMv7a（32 位）',
-      desc: '较老款 32 位安卓设备',
+      title: 'ARMv7a',
+      desc: '旧款 32 位设备',
       recommended: false,
       order: 1,
     };
   }
   if (lower.includes('x86_64')) {
     return {
-      abi: 'x86_64',
       title: 'x86_64',
-      desc: '安卓模拟器或 x86 平板设备',
+      desc: '模拟器与 x86 设备',
       recommended: false,
       order: 2,
     };
   }
   return {
-    abi: 'apk',
     title: name,
-    desc: '通用 Android 安装包',
+    desc: '通用安装包',
     recommended: false,
     order: 3,
   };
@@ -115,17 +111,16 @@ function renderDownloadCards(release, latestTag) {
     .map(({ name, size, digest, meta }) => {
       const url = `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(name)}`;
       const sha = String(digest || '').replace(/^sha256:/i, '');
-      const badge = meta.recommended ? '<span class="pill pill-accent">推荐</span>' : '';
+      const badge = meta.recommended ? '<span class="tag-rec">推荐</span>' : '';
       const shaHtml = sha
-        ? `<button type="button" class="sha-btn" data-copy="${escapeHtml(sha)}" title="点击复制 SHA256">SHA256: <code>${escapeHtml(sha.slice(0, 12))}…</code></button>`
+        ? `<button type="button" class="sha-link" data-copy="${escapeHtml(sha)}" title="复制 SHA256">SHA256</button>`
         : '';
-      return `<li class="dl-item${meta.recommended ? ' is-recommended' : ''}">
-  <div class="dl-item-info">
-    <div class="dl-item-title">${escapeHtml(meta.title)}${badge}</div>
-    <div class="dl-item-desc">${escapeHtml(meta.desc)} · <span class="num">${escapeHtml(formatBytes(size))}</span></div>
-    ${shaHtml}
+      return `<li class="dl-row${meta.recommended ? ' is-rec' : ''}">
+  <div class="dl-info">
+    <div class="dl-name"><strong>${escapeHtml(meta.title)}</strong>${badge}</div>
+    <p class="dl-meta">${escapeHtml(meta.desc)} <span class="sep">/</span> <span class="num">${escapeHtml(formatBytes(size))}</span>${shaHtml ? ` <span class="sep">/</span> ${shaHtml}` : ''}</p>
   </div>
-  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-ghost'}" href="${url}" rel="noopener">下载</a>
+  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${url}" rel="noopener">下载</a>
 </li>`;
     })
     .join('\n');
@@ -134,37 +129,44 @@ function renderDownloadCards(release, latestTag) {
 function renderTimeline(versions) {
   return versions
     .map((v, idx) => {
+      const open = idx === 0;
       const feat = v.features.length
-        ? `<div class="tl-group">
-      <h4><span class="dot dot-ink" aria-hidden="true"></span>新功能</h4>
+        ? `<div class="log-group">
+      <h4>新功能</h4>
       <ul>${v.features.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
     </div>`
         : '';
       const fix = v.fixes.length
-        ? `<div class="tl-group">
-      <h4><span class="dot dot-muted" aria-hidden="true"></span>Bug 修复</h4>
+        ? `<div class="log-group">
+      <h4>Bug 修复</h4>
       <ul>${v.fixes.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
     </div>`
         : '';
       const other = v.others.length
-        ? `<div class="tl-group">
+        ? `<div class="log-group">
       <ul>${v.others.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
     </div>`
         : '';
-      const isLatest = idx === 0 ? '<span class="pill pill-accent">最新</span>' : '';
       const dateStr = v.date ? `<time class="num" datetime="${escapeHtml(v.date)}">${escapeHtml(v.date)}</time>` : '';
-      const searchText = [v.tag, v.date, ...v.features, ...v.fixes, ...v.others]
-        .join(' ')
-        .toLowerCase();
-      return `<article class="tl-item" data-search="${escapeHtml(searchText)}">
-  <div class="tl-head">
-    <div class="tl-ver-wrap">
-      <a class="tl-ver num" href="${repoUrl}/releases/tag/${encodeURIComponent(v.tag)}" target="_blank" rel="noopener">${escapeHtml(v.tag)}</a>
-      ${isLatest}
+      return `<article class="log-item${open ? ' is-open' : ''}">
+  <button class="log-trigger" type="button" aria-expanded="${open}">
+    <span class="log-trigger-left">
+      <strong class="log-ver num">${escapeHtml(v.tag)}</strong>
+      ${open ? '<span class="tag-rec">最新</span>' : ''}
+    </span>
+    <span class="log-trigger-right">
+      ${dateStr}
+      <svg class="log-chevron" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+    </span>
+  </button>
+  <div class="log-collapse">
+    <div class="log-collapse-inner">
+      <div class="log-body">
+        ${feat}${fix}${other}
+        <a class="log-ext" href="${repoUrl}/releases/tag/${encodeURIComponent(v.tag)}" target="_blank" rel="noopener">在 GitHub 查看此版本</a>
+      </div>
     </div>
-    ${dateStr}
   </div>
-  <div class="tl-body">${feat}${fix}${other}</div>
 </article>`;
     })
     .join('\n');
