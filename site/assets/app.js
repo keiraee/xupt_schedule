@@ -1,6 +1,51 @@
 (() => {
   'use strict';
 
+  // ── Analytics (InsightFlare, fails silently if blocked) ──
+  const pendingEvents = [];
+  function track(name, props) {
+    if (!name) return;
+    const payload = props && typeof props === 'object' ? props : {};
+    try {
+      const api = window.insightflare;
+      if (api && typeof api.track === 'function') {
+        api.track(name, payload);
+        return;
+      }
+      if (pendingEvents.length < 20) pendingEvents.push([name, payload]);
+    } catch {}
+  }
+
+  function flushPendingEvents() {
+    try {
+      const api = window.insightflare;
+      if (!api || typeof api.track !== 'function' || !pendingEvents.length) return;
+      while (pendingEvents.length) {
+        const [name, payload] = pendingEvents.shift();
+        api.track(name, payload);
+      }
+    } catch {}
+  }
+
+  window.addEventListener('load', () => {
+    flushPendingEvents();
+    if (pendingEvents.length) setTimeout(flushPendingEvents, 800);
+  });
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest?.('[data-track]');
+    if (!el) return;
+    const name = el.getAttribute('data-track');
+    const props = {};
+    for (const [k, v] of Object.entries(el.dataset)) {
+      if (k.startsWith('track') && k.length > 5 && v !== '') {
+        const propKey = k[5].toLowerCase() + k.slice(6);
+        props[propKey] = v;
+      }
+    }
+    track(name, props);
+  }, { capture: true, passive: true });
+
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   const themeBtn = document.getElementById('theme-toggle');
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -31,6 +76,7 @@
     } catch {
       applyScheme(target === system ? 'light dark' : target);
     }
+    track('theme_toggle', { theme: target });
   });
 
   window.addEventListener('storage', (e) => {
@@ -48,15 +94,21 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 1800);
   }
 
-  document.querySelectorAll('.sha-link').forEach((btn) => {
+  document.querySelectorAll('.sha-link[data-copy]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const sha = btn.getAttribute('data-copy') || '';
       if (!sha) return;
+      const meta = {
+        abi: btn.getAttribute('data-abi') || 'unknown',
+        version: btn.getAttribute('data-version') || '',
+      };
       try {
         await navigator.clipboard.writeText(sha);
         showToast('已复制 SHA256');
+        track('copy_sha256', { ...meta, ok: true });
       } catch {
         showToast('复制失败');
+        track('copy_sha256', { ...meta, ok: false });
       }
     });
   });
@@ -97,6 +149,8 @@
         window.scrollTo({ top: targetTop, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
       setStep(idx);
+      const label = btn.querySelector('.dot-label')?.textContent?.trim() || String(idx);
+      track('story_switch', { step: label, method: 'tab' });
     });
   });
 
@@ -131,7 +185,12 @@
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        setStep(dx < 0 ? activeStep + 1 : activeStep - 1);
+        const next = Math.max(0, Math.min(slides.length - 1, dx < 0 ? activeStep + 1 : activeStep - 1));
+        if (next !== activeStep) {
+          setStep(next);
+          const label = dots[next]?.querySelector('.dot-label')?.textContent?.trim() || String(next);
+          track('story_switch', { step: label, method: 'swipe' });
+        }
       }
     }, { passive: true });
   }
@@ -143,6 +202,8 @@
       if (!item) return;
       const open = item.classList.toggle('is-open');
       btn.setAttribute('aria-expanded', String(open));
+      const version = btn.querySelector('.log-ver')?.textContent?.trim() || '';
+      track('changelog_toggle', { version, open });
     });
   });
 

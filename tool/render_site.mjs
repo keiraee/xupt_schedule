@@ -12,6 +12,12 @@ const rawProxy = process.env.SITE_GH_PROXY ?? 'https://gh.keiraee.top/';
 const proxyPrefix = rawProxy.trim()
   ? `${rawProxy.trim().replace(/\/+$/, '')}/`
   : '';
+const rawStatsSrc =
+  process.env.SITE_STATS_SRC ??
+  'https://stats.keiraee.top/script.js?siteId=7401e07d-da3a-42f4-a4bb-361e7aa8d8ae';
+const statsScriptTag = rawStatsSrc.trim()
+  ? `<script defer src="${escapeHtml(rawStatsSrc.trim())}"></script>`
+  : '';
 
 function withProxy(url) {
   if (!proxyPrefix) return url;
@@ -77,6 +83,7 @@ function abiMeta(name) {
   const lower = name.toLowerCase();
   if (lower.includes('arm64-v8a')) {
     return {
+      slug: 'arm64-v8a',
       title: 'ARM64-v8a',
       desc: '主流安卓手机与平板',
       recommended: true,
@@ -85,6 +92,7 @@ function abiMeta(name) {
   }
   if (lower.includes('armeabi-v7a')) {
     return {
+      slug: 'armeabi-v7a',
       title: 'ARMv7a',
       desc: '旧款 32 位设备',
       recommended: false,
@@ -93,6 +101,7 @@ function abiMeta(name) {
   }
   if (lower.includes('x86_64')) {
     return {
+      slug: 'x86_64',
       title: 'x86_64',
       desc: '模拟器与 x86 设备',
       recommended: false,
@@ -100,6 +109,7 @@ function abiMeta(name) {
     };
   }
   return {
+    slug: 'universal',
     title: name,
     desc: '通用安装包',
     recommended: false,
@@ -112,7 +122,7 @@ function renderDownloadCards(release, latestTag) {
     String(a.name || '').toLowerCase().endsWith('.apk'),
   );
   if (!assets.length) {
-    return `<li class="dl-empty"><a class="btn btn-primary" href="${repoUrl}/releases/latest" target="_blank" rel="noopener">前往 GitHub Releases 下载 ${escapeHtml(latestTag)}</a></li>`;
+    return `<li class="dl-empty"><a class="btn btn-primary" href="${repoUrl}/releases/latest" target="_blank" rel="noopener" data-track="outbound_click" data-track-target="releases" data-track-location="download">前往 GitHub Releases 下载 ${escapeHtml(latestTag)}</a></li>`;
   }
 
   return assets
@@ -124,11 +134,12 @@ function renderDownloadCards(release, latestTag) {
       const sha = String(digest || '').replace(/^sha256:/i, '');
       const badge = meta.recommended ? '<span class="tag-rec">推荐</span>' : '';
       const shaHtml = sha
-        ? `<button type="button" class="sha-link" data-copy="${escapeHtml(sha)}" title="复制 SHA256">SHA256</button>`
+        ? `<button type="button" class="sha-link" data-copy="${escapeHtml(sha)}" data-abi="${escapeHtml(meta.slug)}" data-version="${escapeHtml(latestTag)}" title="复制 SHA256">SHA256</button>`
         : '';
       const directLink = proxyPrefix
-        ? `<a class="sha-link direct-link" href="${directUrl}" rel="noopener">直连</a>`
+        ? `<a class="sha-link direct-link" href="${directUrl}" rel="noopener" data-track="download_click" data-track-abi="${escapeHtml(meta.slug)}" data-track-source="direct" data-track-location="card" data-track-version="${escapeHtml(latestTag)}">直连</a>`
         : '';
+      const dlSource = proxyPrefix ? 'proxy' : 'direct';
       return `<li class="dl-row${meta.recommended ? ' is-rec' : ''}">
   <div class="dl-info">
     <div class="dl-name"><strong>${escapeHtml(meta.title)}</strong>${badge}</div>
@@ -139,7 +150,7 @@ function renderDownloadCards(release, latestTag) {
       ${shaHtml}
     </div>
   </div>
-  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${downloadUrl}" rel="noopener">下载</a>
+  <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${downloadUrl}" rel="noopener" data-track="download_click" data-track-abi="${escapeHtml(meta.slug)}" data-track-source="${dlSource}" data-track-location="card" data-track-version="${escapeHtml(latestTag)}">下载</a>
 </li>`;
     })
     .join('\n');
@@ -182,7 +193,7 @@ function renderTimeline(versions) {
     <div class="log-collapse-inner">
       <div class="log-body">
         ${feat}${fix}${other}
-        <a class="log-ext" href="${repoUrl}/releases/tag/${encodeURIComponent(v.tag)}" target="_blank" rel="noopener">在 GitHub 查看此版本</a>
+        <a class="log-ext" href="${repoUrl}/releases/tag/${encodeURIComponent(v.tag)}" target="_blank" rel="noopener" data-track="outbound_click" data-track-target="release_tag" data-track-location="changelog" data-track-version="${escapeHtml(v.tag)}">在 GitHub 查看此版本</a>
       </div>
     </div>
   </div>
@@ -209,6 +220,8 @@ const stars = typeof release?.stars === 'number' ? release.stars : null;
 const primaryAsset =
   (release?.assets || []).find((a) => String(a.name).toLowerCase().includes('arm64-v8a')) ||
   (release?.assets || []).find((a) => String(a.name).toLowerCase().endsWith('.apk'));
+const primaryAssetMeta = primaryAsset ? abiMeta(primaryAsset.name) : null;
+const primarySource = primaryAsset ? (proxyPrefix ? 'proxy' : 'direct') : 'releases';
 const primaryDownloadUrl = primaryAsset
   ? withProxy(
       `${repoUrl}/releases/download/${encodeURIComponent(latestTag)}/${encodeURIComponent(primaryAsset.name)}`,
@@ -235,9 +248,12 @@ const ldJson = JSON.stringify({
 
 const replacements = {
   '__SITE_URL__': siteUrl,
+  '__STATS_SCRIPT__': statsScriptTag,
   '__LATEST_TAG__': escapeHtml(latestTag),
   '__LATEST_DATE__': escapeHtml(latestDate),
   '__PRIMARY_DOWNLOAD_URL__': escapeHtml(primaryDownloadUrl),
+  '__PRIMARY_ABI__': escapeHtml(primaryAssetMeta ? primaryAssetMeta.slug : 'releases'),
+  '__PRIMARY_SOURCE__': escapeHtml(primarySource),
   '__PRIMARY_SIZE__': escapeHtml(primaryAsset ? formatBytes(primaryAsset.size) : ''),
   '__STARS_BADGE__':
     stars !== null && stars > 0 ? `<span class="star-count num">★ ${stars}</span>` : '',
