@@ -100,6 +100,42 @@
     });
   });
 
+  // Smooth anchor jumps only on deliberate click (keeps native touch momentum crisp)
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const id = link.getAttribute('href');
+      if (!id || id === '#') return;
+      const target = document.querySelector(id);
+      if (!target) return;
+      e.preventDefault();
+      target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+    });
+  });
+
+  // Mobile touch swipe left/right on preview device
+  const storyVisualDevice = document.getElementById('story-device');
+  if (storyVisualDevice) {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+    storyVisualDevice.addEventListener('touchstart', (e) => {
+      if (desktopQuery.matches || e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }, { passive: true });
+    storyVisualDevice.addEventListener('touchend', (e) => {
+      if (!tracking || desktopQuery.matches) return;
+      tracking = false;
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        setStep(dx < 0 ? activeStep + 1 : activeStep - 1);
+      }
+    }, { passive: true });
+  }
+
   // ── Changelog Accordion ──
   document.querySelectorAll('.log-trigger').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -155,16 +191,20 @@
 
       if (reduceMotion.matches) return;
 
-      // Hero phone glides & straightens smoothly on scroll
-      if (heroDevice && desktopQuery.matches) {
-        const p = Math.min(1, Math.max(0, y / Math.max(1, vh * 0.9)));
-        const rot = -2.5 + p * 2.5;
-        const ty = p * -34;
-        const sc = 1 - p * 0.035;
-        heroDevice.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      // Hero phone glides & straightens smoothly on scroll (desktop only for silky mobile scroll)
+      if (heroDevice) {
+        if (desktopQuery.matches) {
+          const p = Math.min(1, Math.max(0, y / Math.max(1, vh * 0.9)));
+          const rot = -2.5 + p * 2.5;
+          const ty = p * -34;
+          const sc = 1 - p * 0.035;
+          heroDevice.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+        } else {
+          heroDevice.style.transform = '';
+        }
       }
 
-      // Sticky storyboard advances smoothly with scroll
+      // Sticky storyboard advances smoothly with scroll (desktop only)
       if (storySection && desktopQuery.matches) {
         const rect = storySection.getBoundingClientRect();
         const scrollable = Math.max(1, storySection.offsetHeight - vh);
@@ -179,13 +219,19 @@
           const rx = Math.cos(progress * Math.PI * 2) * 1.5;
           storyDevice.style.transform = `rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg)`;
         }
+      } else if (storyDevice) {
+        storyDevice.style.transform = '';
       }
 
-      // Footer watermark subtle vertical drift
+      // Footer watermark subtle vertical drift (desktop only)
       if (footWord) {
-        const distFromBottom = Math.max(0, docMax - y);
-        const t = Math.min(1, distFromBottom / vh);
-        footWord.style.transform = `translate3d(0, ${(t * 28).toFixed(1)}px, 0)`;
+        if (desktopQuery.matches) {
+          const distFromBottom = Math.max(0, docMax - y);
+          const t = Math.min(1, distFromBottom / vh);
+          footWord.style.transform = `translate3d(0, ${(t * 28).toFixed(1)}px, 0)`;
+        } else {
+          footWord.style.transform = '';
+        }
       }
     });
   }

@@ -118,7 +118,11 @@ function renderDownloadCards(release, latestTag) {
       return `<li class="dl-row${meta.recommended ? ' is-rec' : ''}">
   <div class="dl-info">
     <div class="dl-name"><strong>${escapeHtml(meta.title)}</strong>${badge}</div>
-    <p class="dl-meta">${escapeHtml(meta.desc)} <span class="sep">/</span> <span class="num">${escapeHtml(formatBytes(size))}</span>${shaHtml ? ` <span class="sep">/</span> ${shaHtml}` : ''}</p>
+    <div class="dl-meta">
+      <span class="keep">${escapeHtml(meta.desc)}</span>
+      <span class="keep num">${escapeHtml(formatBytes(size))}</span>
+      ${shaHtml}
+    </div>
   </div>
   <a class="btn ${meta.recommended ? 'btn-primary' : 'btn-outline'}" href="${url}" rel="noopener">下载</a>
 </li>`;
